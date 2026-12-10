@@ -77,12 +77,8 @@
       "path": "/api/cli/coin/onchain/{symbol}",
       "priceUsdc": "0.005",
       "surfaces": {
-        "cli": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
-        "mcp": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
+        "cli": "coin onchain",
+        "mcp": "get_coin_onchain",
         "chat": "getCoinOnchainPositioning"
       }
     },
@@ -91,12 +87,8 @@
       "path": "/api/cli/coin/quote-trends/{symbol}",
       "priceUsdc": "0.005",
       "surfaces": {
-        "cli": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
-        "mcp": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
+        "cli": "coin quote-trends",
+        "mcp": "get_coin_quote_trends",
         "chat": "getCoinQuoteTrends"
       }
     },
@@ -127,12 +119,8 @@
       "path": "/api/cli/market/fast-moves",
       "priceUsdc": "0.005",
       "surfaces": {
-        "cli": {
-          "pending": "surface-parity: CLI market fast-moves"
-        },
-        "mcp": {
-          "pending": "surface-parity: MCP get_fast_moves"
-        },
+        "cli": "market fast-moves",
+        "mcp": "get_fast_moves",
         "chat": "getFastMoves"
       }
     },
@@ -163,9 +151,7 @@
       "surfaces": {
         "cli": "market baselines",
         "mcp": "get_prices.baselines",
-        "chat": {
-          "pending": "surface-parity: chat tool in coinrotator-utils"
-        }
+        "chat": "getMarketBaselines"
       }
     },
     {
@@ -173,12 +159,8 @@
       "path": "/api/cli/market/coinbase-premium",
       "priceUsdc": "0.005",
       "surfaces": {
-        "cli": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
-        "mcp": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
+        "cli": "market coinbase-premium",
+        "mcp": "get_coinbase_premium",
         "chat": "getCoinbasePremium"
       }
     },
@@ -187,12 +169,8 @@
       "path": "/api/cli/market/btc-kalman50",
       "priceUsdc": "0.005",
       "surfaces": {
-        "cli": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
-        "mcp": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
+        "cli": "market btc-kalman",
+        "mcp": "get_btc_kalman50",
         "chat": "getBtcKalman50"
       }
     },
@@ -241,12 +219,8 @@
       "path": "/api/cli/category/performance",
       "priceUsdc": "0.005",
       "surfaces": {
-        "cli": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
-        "mcp": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
+        "cli": "category performance",
+        "mcp": "get_category_performance",
         "chat": "getCategoryPerformance"
       }
     },
@@ -287,9 +261,7 @@
       "surfaces": {
         "cli": "funding alerts",
         "mcp": "get_funding_alerts",
-        "chat": {
-          "pending": "surface-parity: chat tool in coinrotator-utils"
-        }
+        "chat": "getFundingAlertEvents"
       }
     },
     {
@@ -299,9 +271,7 @@
       "surfaces": {
         "cli": "regime",
         "mcp": "get_regime",
-        "chat": {
-          "pending": "surface-parity: chat tool in coinrotator-utils"
-        }
+        "chat": "getRegime"
       }
     },
     {
@@ -351,9 +321,7 @@
       "surfaces": {
         "cli": "signal-quality",
         "mcp": "get_signal_quality",
-        "chat": {
-          "pending": "surface-parity: chat tool in coinrotator-utils"
-        }
+        "chat": "getSignalQuality"
       }
     },
     {
@@ -397,12 +365,8 @@
       "path": "/api/cli/tweets/{handle}",
       "priceUsdc": "0.05",
       "surfaces": {
-        "cli": {
-          "pending": "surface-parity: CLI tweets --raw"
-        },
-        "mcp": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
+        "cli": "tweets --raw",
+        "mcp": "get_recent_tweets",
         "chat": "getRecentTweets"
       }
     },
@@ -501,12 +465,8 @@
       "path": "/api/cli/rwa/screener",
       "priceUsdc": "0.005",
       "surfaces": {
-        "cli": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
-        "mcp": {
-          "pending": "surface-parity: typed route added 2026-12-10"
-        },
+        "cli": "rwa screener",
+        "mcp": "get_rwa_screener",
         "chat": "getRWAScreener"
       }
     },
