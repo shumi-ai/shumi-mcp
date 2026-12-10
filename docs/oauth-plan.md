@@ -12,7 +12,7 @@ Written 2026-08-21 after probing the live server and Dynamic.
 | Streamable HTTP over HTTPS at `/mcp` | ✅ |
 | Protocol 2026-07-28 + legacy `initialize` | ✅ |
 | JSON Schema 2020-12 on every tool | ✅ verified live |
-| `outputSchema` on all 31 tools | ✅ since #22 |
+| `outputSchema` on every tool | ✅ since #22 |
 | `annotations` (readOnlyHint / openWorldHint) | ✅ |
 | ChatGPT `search`/`fetch` pair | not required — became optional in 2026 |
 | **OAuth 2.1** | ❌ **dormant** |

@@ -16,7 +16,7 @@ import { createShumiServer } from './server.js';
  *   instead of a session. GET and DELETE were session operations and are
  *   answered 405.
  *
- * The factory runs per request. Building all 31 tools and 2 resources measures
+ * The factory runs per request. Building every tool (about 40) and the 2 resources measures
  * p50 1.1 ms / p95 5.0 ms on an M-series laptop — real, but small next to the
  * upstream coinrotator-ai call every tool makes, and the price of holding no
  * cross-request state at all.

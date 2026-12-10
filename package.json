@@ -27,7 +27,8 @@
     "inspect": "npx -y @modelcontextprotocol/inspector node bin/shumi-mcp.js",
     "test": "SHUMI_TELEMETRY=0 node --test",
     "verify": "node verify-live.mjs",
-    "verify:remote": "node verify-live.mjs --remote"
+    "verify:remote": "node verify-live.mjs --remote",
+    "manifest:sync": "gh api repos/mayrsascha/coinrotator-ai/contents/docs/manifest.snapshot.json -H 'Accept: application/vnd.github.raw' > test/fixtures/manifest.json"
   },
   "keywords": [
     "mcp",

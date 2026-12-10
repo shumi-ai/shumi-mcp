@@ -528,6 +528,103 @@ export const TYPED_TOOLS = [
     listFilters: true,
     build: ({ view }) => ({ route: 'transcripts', query: { action: view } }),
   },
+  // Surface-parity tools (spec: coinrotator-ai docs/specs/surface-parity.md). Each maps 1:1 to a
+  // typed /api/cli route. Payload shapes are left open (no DATA_SCHEMAS entry) until live payloads are captured.
+  {
+    name: 'get_fast_moves',
+    title: 'Fast movers',
+    description:
+      'Coins moving fastest right now across short windows, ranked, for "what is moving?" and "anything breaking out?" questions. Market-wide; takes no symbol. For one coin\'s own context use get_coin_risk, for a sorted 24h/7d change list use scan_coins with sort_by.',
+    inputSchema: {},
+    listFilters: true,
+    build: () => ({ route: 'market/fast-moves' }),
+  },
+  {
+    name: 'get_coinbase_premium',
+    title: 'Coinbase premium',
+    description:
+      'Coinbase spot price versus offshore venues for BTC and ETH: a read on US spot demand (premium = US buying, discount = US selling). Omit `asset` for both.',
+    inputSchema: { asset: z.enum(['BTC', 'ETH']).optional().describe('Restrict to one asset. Omit for BTC and ETH.') },
+    build: ({ asset }) => ({ route: 'market/coinbase-premium', query: { asset } }),
+  },
+  {
+    name: 'get_btc_kalman50',
+    title: 'BTC vs its 50-day Kalman line',
+    description:
+      'Which side of its 50-day Kalman trend line Bitcoin last closed on, and how far away it is. Uses the last completed daily close, so it is thin between 00:00 and 00:30 UTC. Answers "is BTC above or below its trend line?".',
+    inputSchema: {},
+    build: () => ({ route: 'market/btc-kalman50' }),
+  },
+  {
+    name: 'get_coin_onchain',
+    title: 'On-chain positioning',
+    description:
+      'On-chain positioning for one coin: holder concentration, smart-money flow and liquidity, read from the chain the token trades on. Works for on-chain tokens; majors without a token contract may return no data. Pass `chain` and `address` when you have them to skip the lookup, or `coinId` to disambiguate a shared ticker.',
+    inputSchema: {
+      symbol: z.string().min(1).describe('Coin ticker, e.g. WIF.'),
+      chain: z.string().optional().describe('Chain (solana, ethereum, base, bsc, …) when known.'),
+      address: z.string().optional().describe('Token contract address when known.'),
+      coinId: z.string().optional().describe('Coin id when a previous result gave it; wins over the ticker when several coins share it.'),
+    },
+    build: ({ symbol, chain, address, coinId }) => ({
+      route: `coin/onchain/${encodeURIComponent(symbol)}`,
+      query: { chain, address, coinId },
+    }),
+  },
+  {
+    name: 'get_coin_quote_trends',
+    title: 'Coin trend per quote currency',
+    description:
+      'A coin\'s trend measured against each quote leg (USD, BTC, ETH) per interval. Answers "is X only up in dollars, or also against BTC?". For the plain USD trend use lookup_coin.',
+    inputSchema: {
+      symbol: z.string().min(1).describe('Coin ticker, e.g. SOL.'),
+      coinId: z.string().optional().describe('Coin id when several coins share the ticker.'),
+      intervals: z.string().optional().describe('Comma-separated intervals, e.g. "1d,1w". Omit for the default set.'),
+    },
+    build: ({ symbol, coinId, intervals }) => ({
+      route: `coin/quote-trends/${encodeURIComponent(symbol)}`,
+      query: { coinId, intervals },
+    }),
+  },
+  {
+    name: 'get_category_performance',
+    title: 'Category performance ranking',
+    description:
+      'Rank categories (sectors) by price performance over 7, 14 or 30 days. view=sectors (default) ranks the curated sectors, view=all every category. order=best (default) or worst first. Answers "which sector is leading?" and "what is lagging?". For the members or trend breakdown of one category use get_category.',
+    inputSchema: {
+      days: z.union([z.literal(7), z.literal(14), z.literal(30)]).default(7).describe('Look-back window in days: 7, 14 or 30.'),
+      view: z.enum(['sectors', 'all']).optional().describe('sectors = curated sector set (default), all = every category.'),
+      order: z.enum(['best', 'worst']).optional().describe('best = top performers first (default), worst = laggards first.'),
+      limit: z.number().int().positive().max(100).optional().describe('Rows to return.'),
+    },
+    listFilters: true,
+    build: ({ days, view, order, limit }) => ({
+      route: 'category/performance',
+      query: { days: String(days ?? 7), view, order, limit },
+    }),
+  },
+  {
+    name: 'get_rwa_screener',
+    title: 'Real-world asset screener',
+    description:
+      'Screener of real-world assets (stocks, ETFs, commodities, indices, FX traded as perps) with trend and baseline rows. level=venue (default) gives one row per perp contract, level=underlying one row per asset. Use list_rwa_assets for the plain catalogue and get_rwa_asset for one asset\'s detail.',
+    inputSchema: {
+      venue: z.string().optional().describe('Filter by venue / builder-DEX slug, e.g. "xyz".'),
+      type: z.enum(['equity', 'etf', 'commodity', 'index', 'fx']).optional().describe('Filter by asset class.'),
+      level: z.enum(['venue', 'underlying']).optional().describe('Row granularity: venue (one per contract) or underlying (one per asset).'),
+    },
+    listFilters: true,
+    build: ({ venue, type, level }) => ({ route: 'rwa/screener', query: { venue, type, level } }),
+  },
+  {
+    name: 'get_recent_tweets',
+    title: 'Recent tweets from an account',
+    description:
+      'Recent raw tweets from one X/Twitter account. Pricier than other tools (about $0.05 a call on paid tiers, because it reaches a metered Twitter source), so call it only when the user asks what a specific account said; for what people say about a coin use get_coin_sentiment or get_market_sentiment instead.',
+    inputSchema: { handle: z.string().min(1).describe('X handle, with or without the leading @.') },
+    listFilters: true,
+    build: ({ handle }) => ({ route: `tweets/${encodeURIComponent(handle.replace(/^@/, ''))}` }),
+  },
   // NOT exposed: /api/cli/walkforward. The route exists and the CLI ships all three of its
   // actions, but two of them have nothing behind them — TrendPositions is empty and
   // TrendOutcomes holds a single row from 2026-05-28 — because Engine B is paused. Only
@@ -560,6 +657,17 @@ const CURRENT_TREND = z.object({
   "asOf": z.string().nullable().optional(),
   "weeks": z.number().nullable().optional(),
   "incompleteDayExcluded": z.boolean().nullable().optional(),
+}).loose();
+
+// `levels` block of coin risk: support/resistance context plus plan_long / plan_short trade plans.
+// A plan side may itself be { status: 'unavailable', reason }, so everything stays open.
+const LEVELS_BLOCK = z.object({
+  "status": z.string().nullable().optional(),
+  "reason": z.string().nullable().optional(),
+  "context": z.record(z.string(), z.unknown()).nullable().optional(),
+  "plan_long": z.record(z.string(), z.unknown()).nullable().optional(),
+  "plan_short": z.record(z.string(), z.unknown()).nullable().optional(),
+  "thin_market": z.unknown().optional(),
 }).loose();
 
 export const DATA_SCHEMAS = {
@@ -735,6 +843,8 @@ export const DATA_SCHEMAS = {
       "sentiment_stance": z.string().nullable().optional(),
       "sentiment_summary": z.string().nullable().optional(),
       "btc_correlation": z.unknown().optional(),
+      // Price levels and trade plans (coinrotator-ai lib/priceLevels.js, spec price-levels.md).
+      "levels": LEVELS_BLOCK.nullable().optional(),
     }).loose(),
     z.array(
   z.object({
@@ -761,6 +871,8 @@ export const DATA_SCHEMAS = {
       "sentiment_stance": z.string().nullable().optional(),
       "sentiment_summary": z.string().nullable().optional(),
       "btc_correlation": z.unknown().optional(),
+      // Price levels and trade plans (coinrotator-ai lib/priceLevels.js, spec price-levels.md).
+      "levels": LEVELS_BLOCK.nullable().optional(),
     }).loose(),
     ),
   ]),
