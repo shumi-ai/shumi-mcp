@@ -1,0 +1,514 @@
+{
+  "schemaVersion": 1,
+  "source": "mayrsascha/coinrotator-ai cli/lib/manifest.js",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/cli/coin/risk/{symbol}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "coin risk",
+        "mcp": "get_coin_risk",
+        "chat": "getRiskContext"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/coin/sentiment/{symbol}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "coin sentiment",
+        "mcp": "get_coin_sentiment",
+        "chat": "getCoinSentiment"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/coin/historical/{symbol}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "coin historical",
+        "mcp": "get_coin_historical",
+        "chat": "getCoinHistoricalMetaData"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/coin/lookup",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "coin lookup",
+        "mcp": "lookup_coin",
+        "chat": "getCoinBySymbol"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/coin/by-contract/{address}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "coin by-contract",
+        "mcp": "lookup_coin.chain",
+        "chat": "getCoinByContract"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/coin/by-id/{id}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "coin by-id",
+        "mcp": "lookup_coin.by",
+        "chat": "getCoinById"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/coin/by-name/{name}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "coin by-name",
+        "mcp": "lookup_coin.by",
+        "chat": "getCoinByName"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/coin/onchain/{symbol}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "coin onchain",
+        "mcp": "get_coin_onchain",
+        "chat": "getCoinOnchainPositioning"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/coin/quote-trends/{symbol}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "coin quote-trends",
+        "mcp": "get_coin_quote_trends",
+        "chat": "getCoinQuoteTrends"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/market/prices",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "market prices",
+        "mcp": "get_prices",
+        "chat": {
+          "exempt": "answers quote live prices from the coin tools; a bulk price list is not a chat answer"
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/market/health",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "market health",
+        "mcp": "get_market_health",
+        "chat": "getMarketHealth"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/market/fast-moves",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "market fast-moves",
+        "mcp": "get_fast_moves",
+        "chat": "getFastMoves"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/market/global",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "market global",
+        "mcp": "get_global_market",
+        "chat": "globalMarketData"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/market/crossing",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "market crossing",
+        "mcp": "get_market_crossing",
+        "chat": "getMarketHealthCrossing"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/market/baselines",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "market baselines",
+        "mcp": "get_prices.baselines",
+        "chat": "getMarketBaselines"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/market/coinbase-premium",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "market coinbase-premium",
+        "mcp": "get_coinbase_premium",
+        "chat": "getCoinbasePremium"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/market/btc-kalman50",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "market btc-kalman",
+        "mcp": "get_btc_kalman50",
+        "chat": "getBtcKalman50"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/category/list",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "category list",
+        "mcp": "list_categories",
+        "chat": "getAllCategories"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/category/info/{name}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "category info",
+        "mcp": "get_category.view",
+        "chat": "getCategory"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/category/coins/{name}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "category coins",
+        "mcp": "get_category.view",
+        "chat": "getCoinsByCategory"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/category/sentiment/{name}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "category sentiment",
+        "mcp": "get_category.view",
+        "chat": "getCategorySentiment"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/category/performance",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "category performance",
+        "mcp": "get_category_performance",
+        "chat": "getCategoryPerformance"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/sentiment",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "sentiment",
+        "mcp": "get_market_sentiment",
+        "chat": "getMarketSentiment"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/narratives",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "narratives",
+        "mcp": "list_narratives",
+        "chat": "getAllNarratives"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/funding/momentum",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "funding momentum",
+        "mcp": "get_funding_momentum",
+        "chat": "getFundingMomentum"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/funding/alerts",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "funding alerts",
+        "mcp": "get_funding_alerts",
+        "chat": {
+          "exempt": "log has had no writer since 2026-11-13 (shumi-bot moved /funding to condition alerts); not offered to chat until it does"
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/regime",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "regime",
+        "mcp": "get_regime",
+        "chat": "getRegime"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/futures",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "futures",
+        "mcp": "get_futures_signals",
+        "chat": "getFuturesSignals"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/scan",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "scan",
+        "mcp": "scan_coins",
+        "chat": "getFilteredCoins"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/trends",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "trends",
+        "mcp": "scan_trends",
+        "chat": "getExtremeTrends"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/signal/{symbol}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "signal",
+        "mcp": "get_signal",
+        "chat": "getSignalData"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/signal-quality",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "signal-quality",
+        "mcp": "get_signal_quality",
+        "chat": "getSignalQuality"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/resolve",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "resolve",
+        "mcp": "resolve_coin",
+        "chat": {
+          "exempt": "the chat planner resolves entities before calling tools"
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/pairs",
+      "priceUsdc": "0.05",
+      "surfaces": {
+        "cli": "pairs",
+        "mcp": "get_pair_suggestions",
+        "chat": "getPairTradingSuggestions"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/walkforward",
+      "priceUsdc": "0.05",
+      "surfaces": {
+        "cli": "walkforward",
+        "mcp": {
+          "exempt": "engine paused: positions empty, outcomes one row"
+        },
+        "chat": {
+          "exempt": "engine paused: positions empty, outcomes one row"
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/tweets/{handle}",
+      "priceUsdc": "0.05",
+      "surfaces": {
+        "cli": "tweets --raw",
+        "mcp": "get_recent_tweets",
+        "chat": "getRecentTweets"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/unlocks/{symbol}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "unlocks coin",
+        "mcp": "get_unlocks",
+        "chat": "getTokenUnlocks"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/unlocks/calendar",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "unlocks calendar",
+        "mcp": "get_unlock_calendar",
+        "chat": "getUnlockCalendar"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/holders",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "holders",
+        "mcp": "get_holders",
+        "chat": "getTrackedHolders"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/wallets",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "wallets",
+        "mcp": "get_wallets",
+        "chat": "getTrackedWallets"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/transcripts",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "transcripts",
+        "mcp": "get_transcripts",
+        "chat": "getTranscriptHighlights"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/basket",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "basket",
+        "mcp": "get_basket",
+        "chat": "getBasketSnapshots"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/rwa/assets",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "rwa list",
+        "mcp": "list_rwa_assets",
+        "chat": "listRWAAssets"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/rwa/asset/{id}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "rwa asset",
+        "mcp": "get_rwa_asset.by",
+        "chat": "getRWAAsset"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/rwa/symbol/{symbol}",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "rwa lookup",
+        "mcp": "get_rwa_asset",
+        "chat": "getRWAAsset"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/rwa/screener",
+      "priceUsdc": "0.005",
+      "surfaces": {
+        "cli": "rwa screener",
+        "mcp": "get_rwa_screener",
+        "chat": "getRWAScreener"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/billing/tier",
+      "priceUsdc": null,
+      "surfaces": {
+        "cli": "billing tier",
+        "mcp": "resource:shumi://billing/tier",
+        "chat": {
+          "exempt": "Shumi Web shows the plan in its plans overlay, not in an answer"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli",
+      "priceUsdc": "0.05",
+      "surfaces": {
+        "cli": "ask",
+        "mcp": "ask_shumi",
+        "chat": {
+          "exempt": "Shumi Web chat is this capability (POST /api/ai/chat)"
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/watch/{stream}",
+      "priceUsdc": null,
+      "surfaces": {
+        "cli": "watch",
+        "mcp": {
+          "exempt": "a long-lived stream does not fit a request-response tool call"
+        },
+        "chat": {
+          "exempt": "Shumi Web has no live stream view"
+        }
+      }
+    }
+  ]
+}

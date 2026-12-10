@@ -5,6 +5,7 @@ import {
   CLIENT_INFO_META_KEY,
   CLIENT_CAPABILITIES_META_KEY,
 } from '@modelcontextprotocol/server';
+import { TYPED_TOOLS } from '../src/tools/index.js';
 import { createHandler } from '../src/mcp-handler.js';
 
 /**
@@ -61,7 +62,7 @@ test('modern era answers tools/list with no initialize and no session', async ()
   const res = await handler.fetch(modernRequest(1, 'tools/list'));
   assert.equal(res.status, 200);
   const { result } = await body(res);
-  assert.equal(result.tools.length, 33);
+  assert.equal(result.tools.length, TYPED_TOOLS.length + 3); // + get_coin_risk, ask_shumi, search_web
   assert.ok(result.tools.every((t) => t.inputSchema?.type === 'object'));
 });
 
