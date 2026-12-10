@@ -6,6 +6,8 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-10
+
 ### Added
 - Surface-parity tools: `get_fast_moves`, `get_coinbase_premium`, `get_btc_kalman50`, `get_coin_onchain`, `get_coin_quote_trends`, `get_category_performance`, `get_rwa_screener`, `get_recent_tweets` (the last is a pricier call). They need the matching coinrotator-ai `/api/cli` routes (coinrotator-ai#738).
 - `get_coin_risk` output schema now declares the `levels` block (price levels, `plan_long` / `plan_short`).
