@@ -600,7 +600,8 @@ export const TYPED_TOOLS = [
     listFilters: true,
     build: ({ days, view, order, limit }) => ({
       route: 'category/performance',
-      query: { days: String(days ?? 7), view, order, limit },
+      // The server's bare default is the raw `all` ranking; the description promises sectors.
+      query: { days: String(days ?? 7), view: view ?? 'sectors', order, limit },
     }),
   },
   {
@@ -621,7 +622,7 @@ export const TYPED_TOOLS = [
     title: 'Recent tweets from an account',
     description:
       'Recent raw tweets from one X/Twitter account. Pricier than other tools (about $0.05 a call on paid tiers, because it reaches a metered Twitter source), so call it only when the user asks what a specific account said; for what people say about a coin use get_coin_sentiment or get_market_sentiment instead.',
-    inputSchema: { handle: z.string().min(1).describe('X handle, with or without the leading @.') },
+    inputSchema: { handle: z.string().regex(/^@?[A-Za-z0-9_]{1,15}$/, 'an X handle: 1-15 letters, digits or underscores').describe('X handle, with or without the leading @.') },
     listFilters: true,
     build: ({ handle }) => ({ route: `tweets/${encodeURIComponent(handle.replace(/^@/, ''))}` }),
   },

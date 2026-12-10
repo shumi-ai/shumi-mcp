@@ -261,7 +261,9 @@
       "surfaces": {
         "cli": "funding alerts",
         "mcp": "get_funding_alerts",
-        "chat": "getFundingAlertEvents"
+        "chat": {
+          "exempt": "log has had no writer since 2026-11-13 (shumi-bot moved /funding to condition alerts); not offered to chat until it does"
+        }
       }
     },
     {
