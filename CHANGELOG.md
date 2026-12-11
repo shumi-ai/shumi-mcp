@@ -6,6 +6,11 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-11
+
+### Changed
+- `get_coin_onchain` description covers the creator status `none_held`, serial launchers, the contract `security` check and `holders.riskShares` (coinrotator-ai#746, #747).
+
 ## [1.4.0] - 2026-12-10
 
 ### Added
