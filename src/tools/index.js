@@ -559,7 +559,7 @@ export const TYPED_TOOLS = [
     name: 'get_coin_onchain',
     title: 'On-chain positioning',
     description:
-      'On-chain positioning for one coin: holder concentration, smart-money flow and liquidity, read from the chain the token trades on. Works for on-chain tokens; majors without a token contract may return no data. Pass `chain` and `address` when you have them to skip the lookup, or `coinId` to disambiguate a shared ticker.',
+      'On-chain positioning for one coin: holder concentration, smart-money flow, liquidity, and the creator (developer) wallet in `holders.creator` (whether it still holds or has sold out, and its share of supply), read from the chain the token trades on. Use it for "is the dev dumping?". The creator read has no sale time or amount: say whether the creator still holds, never when or how much it sold; `holding` can mean it kept a little after selling most, so quote `supplyShare`. Works for on-chain tokens; majors without a token contract may return no data. Pass `chain` and `address` when you have them to skip the lookup, or `coinId` to disambiguate a shared ticker.',
     inputSchema: {
       symbol: z.string().min(1).describe('Coin ticker, e.g. WIF.'),
       chain: z.string().optional().describe('Chain (solana, ethereum, base, bsc, …) when known.'),
