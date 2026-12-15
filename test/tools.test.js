@@ -77,6 +77,16 @@ test('get_fast_moves asks for trade plans only when plans is set', () => {
   assert.deepEqual(t.build({ plans: true }), { route: 'market/fast-moves', query: { plans: '1' } });
 });
 
+test('get_rwa_screener sends sort, order and how many rows it wants', () => {
+  const t = byName('get_rwa_screener');
+  assert.equal(t.build({}).query.limit, 50);
+  assert.equal(t.build({ top: 300 }).query.limit, 300);
+  assert.equal(t.build({ top: 5000 }).query.limit, 1000);
+  const q = t.build({ level: 'underlying', sort: 'change24h', order: 'asc', top: 10 }).query;
+  assert.deepEqual([q.level, q.sort, q.order, q.limit], ['underlying', 'change24h', 'asc', 10]);
+  assert.equal(t.inputSchema.sort.safeParse('price').success, false);
+});
+
 test('scan_coins can sort by 24h change for movers questions', () => {
   const t = byName('scan_coins');
   const q = t.build({ sort_by: 'change24h', sort_order: 'asc', limit: 10 }).query;

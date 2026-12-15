@@ -610,14 +610,20 @@ export const TYPED_TOOLS = [
     name: 'get_rwa_screener',
     title: 'Real-world asset screener',
     description:
-      'Screener of real-world assets (stocks, ETFs, commodities, indices, FX traded as perps) with trend and baseline rows. level=venue (default) gives one row per perp contract, level=underlying one row per asset. Use list_rwa_assets for the plain catalogue and get_rwa_asset for one asset\'s detail.',
+      'Screener of real-world assets (stocks, ETFs, commodities, indices, FX traded as perps) with trend and baseline rows. level=venue (default) gives one row per perp contract, level=underlying one row per asset. Sorted by open interest unless `sort` is set, across every row before `top` cuts it: for "which stocks moved most?" use sort=change24h, not the default. `count` is the full total. Use list_rwa_assets for the plain catalogue and get_rwa_asset for one asset\'s detail.',
     inputSchema: {
       venue: z.string().optional().describe('Filter by venue / builder-DEX slug, e.g. "xyz".'),
       type: z.enum(['equity', 'etf', 'commodity', 'index', 'fx']).optional().describe('Filter by asset class.'),
       level: z.enum(['venue', 'underlying']).optional().describe('Row granularity: venue (one per contract) or underlying (one per asset).'),
+      sort: z.enum(['openInterest', 'volume', 'change24h', 'funding']).optional().describe('Ranking (default openInterest). funding needs level=venue.'),
+      order: z.enum(['asc', 'desc']).optional().describe('desc = highest first (default), asc = lowest first, e.g. the biggest fallers with sort=change24h.'),
     },
     listFilters: true,
-    build: ({ venue, type, level }) => ({ route: 'rwa/screener', query: { venue, type, level } }),
+    // The server cuts too (100 rows by default), so it must know how many the caller wants.
+    build: ({ venue, type, level, sort, order, top }) => ({
+      route: 'rwa/screener',
+      query: { venue, type, level, sort, order, limit: Math.min(top ?? DEFAULT_LIST_CAP, 1000) },
+    }),
   },
   {
     name: 'get_recent_tweets',
