@@ -6,8 +6,10 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-15
+
 ### Added
-- `get_fast_moves` takes `plans`: a trade plan, or the reason there is none, on the top 3 movers. Needs the matching coinrotator-ai route change.
+- `get_fast_moves` takes `plans`: a trade plan, or the reason there is none, on the top 3 movers. Needs coinrotator-ai#762 (live).
 
 ## [1.4.1] - 2026-12-11
 
