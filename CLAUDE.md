@@ -1,5 +1,8 @@
 # Agent instructions
 
+## Surface parity
+
+A user-facing capability (data, tool, or action such as alerts) ships on every core Shumi surface (Shumi Web, Shumi API and its MCP transport, Shumi CLI, Shumi Telegram for data and alerts) in the same `X-Repo-Epic`, or the PR records an exemption. New data lands first as a typed `/api/cli` route with a manifest entry, then the CLI command, MCP tool and chat tool. The matrix, the exemptions and the full rule are in pxeodev/docs `systems/surface-parity.mdx`; update it in the same change.
 
 ## PR review & landing: done from the coinrotator repo
 
