@@ -70,6 +70,13 @@ test('scan_coins sends the parameter names /api/coins/filter actually reads, and
   );
 });
 
+test('get_fast_moves asks for trade plans only when plans is set', () => {
+  const t = byName('get_fast_moves');
+  assert.deepEqual(t.build({}), { route: 'market/fast-moves', query: {} });
+  assert.deepEqual(t.build({ plans: false }), { route: 'market/fast-moves', query: {} });
+  assert.deepEqual(t.build({ plans: true }), { route: 'market/fast-moves', query: { plans: '1' } });
+});
+
 test('scan_coins can sort by 24h change for movers questions', () => {
   const t = byName('scan_coins');
   const q = t.build({ sort_by: 'change24h', sort_order: 'asc', limit: 10 }).query;
