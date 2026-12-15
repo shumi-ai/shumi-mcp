@@ -534,10 +534,12 @@ export const TYPED_TOOLS = [
     name: 'get_fast_moves',
     title: 'Fast movers',
     description:
-      'Coins moving fastest right now across short windows, ranked, for "what is moving?" and "anything breaking out?" questions. Market-wide; takes no symbol. For one coin\'s own context use get_coin_risk, for a sorted 24h/7d change list use scan_coins with sort_by.',
-    inputSchema: {},
+      'Coins moving fastest right now across short windows, ranked, for "what is moving?" and "anything breaking out?" questions. Market-wide; takes no symbol. For one coin\'s own context use get_coin_risk, for a sorted 24h/7d change list use scan_coins with sort_by. With `plans`, the top 3 movers carry `trade`: a side with its plan, or `none` with the reason. Plans use daily levels, so say that when the coin has just moved a lot.',
+    inputSchema: {
+      plans: z.boolean().optional().describe('Add a trade plan, or the reason there is none, to the top 3 movers.'),
+    },
     listFilters: true,
-    build: () => ({ route: 'market/fast-moves' }),
+    build: ({ plans }) => ({ route: 'market/fast-moves', query: plans ? { plans: '1' } : {} }),
   },
   {
     name: 'get_coinbase_premium',
