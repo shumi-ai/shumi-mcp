@@ -6,8 +6,10 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-15
+
 ### Added
-- `get_rwa_screener` takes `sort` (openInterest, volume, change24h, funding) and `order`, ranked across every row before `top` cuts the list. Needs the coinrotator-ai RWA screener limit.
+- `get_rwa_screener` takes `sort` (openInterest, volume, change24h, funding) and `order`, ranked across every row before `top` cuts the list. Needs coinrotator-ai#763 (live).
 
 ## [1.5.0] - 2026-12-15
 
