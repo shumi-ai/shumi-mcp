@@ -9,7 +9,7 @@ It is not an exchange, a wallet, a trading bot, or a tip service. It is data and
 ## MCP server
 
 - Package (stdio): `@shumi-ai/mcp` — run with `npx -y @shumi-ai/mcp`
-- Auth: a `shumi_sk_*` key in the `SHUMI_TOKEN` environment variable. Create one free at https://shumi.ai (3 free queries to try it).
+- Auth: a `shumi_sk_*` key in the `SHUMI_TOKEN` environment variable. Create one free at https://shumi.ai/api (3 free queries to try it).
 - Tools: coin risk context, synthesized per-coin verdicts, market health, market regime, funding momentum and alerts, sentiment, narratives, trend and coin scanners, pair / delta-neutral research, and a free-form `ask_shumi` tool.
 - Transports: stdio (local) and Streamable HTTP (hosted).
 

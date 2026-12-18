@@ -48,8 +48,8 @@ export function authHint() {
   // retry so the NEXT caller gets the number; this call still answers now.
   if (!phrase) primeFreeTier();
   return phrase
-    ? `Create a free Shumi key at https://shumi.ai — ${phrase}. ${tokenAdvice()}`
-    : `Create a free Shumi key at https://shumi.ai. ${tokenAdvice()}`;
+    ? `Create a free Shumi key at https://shumi.ai/api — ${phrase}. ${tokenAdvice()}`
+    : `Create a free Shumi key at https://shumi.ai/api. ${tokenAdvice()}`;
 }
 
 /** Hint for 402/429 — the allowance is spent. */
