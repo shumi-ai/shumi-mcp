@@ -10,7 +10,7 @@ wallet tracking, and transcript highlights. All tools are read-only.
 
 ## Quick start
 
-You need a Shumi API key (`shumi_sk_…`). Create one at <https://shumi.ai>.
+You need a Shumi API key (`shumi_sk_…`). Create one at <https://shumi.ai/api>.
 
 ### Claude Desktop / Claude Code
 

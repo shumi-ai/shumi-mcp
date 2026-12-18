@@ -9,6 +9,8 @@ import {
   TYPED_TOOLS,
   answerResult,
   buildRiskRows,
+  riskSummary,
+  partialRiskProps,
   registerTools,
   toolCatalog,
 } from '../src/tools/index.js';
@@ -332,4 +334,27 @@ test('data schemas are declared only for tools that have one, and are wired in',
   for (const name of Object.keys(DATA_SCHEMAS)) {
     assert.ok(named.has(name), `DATA_SCHEMAS has an entry for unknown tool ${name}`);
   }
+});
+
+test('get_coin_risk summary names the symbols with no data', () => {
+  const rows = buildRiskRows([
+    { s: 'BTC', env: { data: { symbol: 'BTC' } } },
+    { s: 'nope', err: new Error('not found') },
+    { s: 'SOL', env: { data: { symbol: 'SOL' } } },
+  ]);
+  const { summary, missing } = riskSummary(rows);
+  assert.deepEqual(missing, ['NOPE']);
+  assert.match(summary, /2 of 3 requested/);
+  assert.match(summary, /No answer for: NOPE \(see each row's error\)/);
+  assert.deepEqual(riskSummary(rows.filter((r) => !r.error)), { summary: 'Risk context for 2 coin(s).', missing: [] });
+});
+
+test('partial get_coin_risk telemetry names tickers only, never free text', () => {
+  const rows = buildRiskRows([
+    { s: 'BTC', env: { data: { symbol: 'BTC' } } },
+    { s: 'nope', err: new Error('not found') },
+    { s: 'what about my bags please', err: new Error('not found') },
+  ]);
+  const { missing } = riskSummary(rows);
+  assert.deepEqual(partialRiskProps(rows, missing), { requested: 3, resolved: 1, missing: ['NOPE'], missing_other: 1 });
 });

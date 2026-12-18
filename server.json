@@ -19,7 +19,7 @@
       "environmentVariables": [
         {
           "name": "SHUMI_TOKEN",
-          "description": "Shumi API key (shumi_sk_*). Create one at https://shumi.ai.",
+          "description": "Shumi API key (shumi_sk_*). Create one at https://shumi.ai/api.",
           "isRequired": true,
           "isSecret": true
         },

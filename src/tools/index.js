@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { apiGet, askQuery, ApiError } from '../http-client.js';
 import { toMcpError } from '../errorMap.js';
+import { capture } from '../telemetry.js';
 import { unwrap, applyFilters, result } from './util.js';
 import { canonicalCategory, rowsOf } from './scanResolve.js';
 
@@ -970,6 +971,38 @@ export function buildRiskRows(envs) {
   });
 }
 
+/**
+ * Summary line for `get_coin_risk`. A host model often reads only this line, so
+ * a partial answer names the symbols that failed instead of a bare count. A
+ * symbol can fail for any reason (unknown ticker, spent allowance, backend
+ * error), so the line says "no answer" and points at each row's own error.
+ */
+export function riskSummary(rows) {
+  const missing = rows.filter((r) => r.error).map((r) => r.symbol);
+  const resolved = rows.length - missing.length;
+  const summary = missing.length
+    ? `Risk context for ${resolved} of ${rows.length} requested coin(s). No answer for: ${missing.join(', ')} (see each row's error). Do not describe those as covered.`
+    : `Risk context for ${rows.length} coin(s).`;
+  return { summary, missing };
+}
+
+const TICKER_SHAPED = /^[A-Z0-9.$-]{1,20}$/;
+
+/**
+ * Telemetry props for a partial `get_coin_risk` answer. Tool args are never
+ * captured raw (they can contain user text), so only ticker-shaped symbols are
+ * named; anything else is counted.
+ */
+export function partialRiskProps(rows, missing) {
+  const tickers = missing.filter((s) => TICKER_SHAPED.test(s));
+  return {
+    requested: rows.length,
+    resolved: rows.length - missing.length,
+    missing: tickers,
+    missing_other: missing.length - tickers.length,
+  };
+}
+
 /** Register `get_coin_risk` (special: fans out one request per symbol). */
 function registerCoinRisk(server) {
   server.registerTool(
@@ -992,8 +1025,11 @@ function registerCoinRisk(server) {
         );
         if (envs.every((r) => r.err)) return toMcpError(envs[0].err);
         const rows = buildRiskRows(envs);
-        const ok = rows.filter((r) => !r.error);
-        const summary = `Risk context for ${rows.length} coin(s)${ok.length < rows.length ? ` (${rows.length - ok.length} unavailable)` : ''}.`;
+        const { summary, missing } = riskSummary(rows);
+        if (missing.length) {
+          // mcp.tool_called records this call as ok; this is the only trace that it was partial.
+          capture('mcp.coin_risk_partial', partialRiskProps(rows, missing));
+        }
         return result(rows.length === 1 ? rows[0] : rows, { summary });
       } catch (err) {
         return toMcpError(err);
