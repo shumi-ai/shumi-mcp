@@ -47,5 +47,6 @@ test('the auth hint never routes through the billing pitch', () => {
 });
 
 test('the keyless hint links the key page, not the homepage', () => {
+  __internal.set({ lifetime: 10, dailyDrip: 1 });
   assert.match(authHint(), /https:\/\/shumi\.ai\/api\b/);
 });
