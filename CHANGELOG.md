@@ -6,6 +6,12 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-19
+
+### Fixed
+- The no-key error links the key page, `https://shumi.ai/api`, instead of the homepage. The same link is in `README.md`, `llms.txt`, `server.json` and `smithery.yaml` (#51).
+- `get_coin_risk` names the coins it got no answer for in its summary, instead of counting them as covered (#51).
+
 ## [1.6.0] - 2026-12-15
 
 ### Added
