@@ -6,6 +6,11 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-19
+
+### Fixed
+- `get_coin_risk` now counts an unknown ticker as a failed row. The backend answers it with HTTP 200 and `{ "_error": "Unknown symbol: X" }`, which 1.6.1 still counted as covered, so its summary named no missing coin in the most common case.
+
 ## [1.6.1] - 2026-12-19
 
 ### Fixed

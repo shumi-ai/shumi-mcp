@@ -349,6 +349,18 @@ test('get_coin_risk summary names the symbols with no data', () => {
   assert.deepEqual(riskSummary(rows.filter((r) => !r.error)), { summary: 'Risk context for 2 coin(s).', missing: [] });
 });
 
+test('an unknown ticker answered as 200 { _error } counts as a failed row', () => {
+  // The live backend answers an unknown ticker with HTTP 200 and this body.
+  const rows = buildRiskRows([
+    { s: 'BTC', env: { data: { symbol: 'BTC', price: 1 } } },
+    { s: 'nopecoin123', env: { data: { _error: 'Unknown symbol: NOPECOIN123' } } },
+  ]);
+  assert.deepEqual(rows[1], { symbol: 'NOPECOIN123', error: 'Unknown symbol: NOPECOIN123' });
+  const { summary, missing } = riskSummary(rows);
+  assert.deepEqual(missing, ['NOPECOIN123']);
+  assert.match(summary, /Risk context for 1 of 2 requested coin\(s\)\. No answer for: NOPECOIN123/);
+});
+
 test('partial get_coin_risk telemetry names tickers only, never free text', () => {
   const rows = buildRiskRows([
     { s: 'BTC', env: { data: { symbol: 'BTC' } } },

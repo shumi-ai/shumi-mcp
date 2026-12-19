@@ -967,6 +967,11 @@ export function buildRiskRows(envs) {
     // Server may nest as { data: {...} } inside the envelope's data. Return the
     // contract unchanged so external host models receive deterministic carry.
     const data = unwrap(env)?.data ?? unwrap(env);
+    // An unknown ticker comes back as HTTP 200 with `{ _error: "Unknown symbol: X" }`
+    // and no `symbol`. Treat it as a failed row, so the summary and the row name it.
+    if (data && typeof data === 'object' && typeof data._error === 'string') {
+      return { symbol: s.toUpperCase(), error: data._error };
+    }
     return data ?? { symbol: s.toUpperCase(), error: 'no data' };
   });
 }
