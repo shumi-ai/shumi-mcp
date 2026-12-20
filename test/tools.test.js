@@ -9,12 +9,14 @@ import {
   TYPED_TOOLS,
   answerResult,
   buildRiskRows,
+  conformResult,
   riskSummary,
   partialRiskProps,
   registerTools,
   toolCatalog,
 } from '../src/tools/index.js';
-import { applyFilters, unwrap } from '../src/tools/util.js';
+import { z } from 'zod';
+import { applyFilters, conformStructured, fieldsNote, unwrap } from '../src/tools/util.js';
 
 function byName(name) {
   const def = TYPED_TOOLS.find((d) => d.name === name);
@@ -296,9 +298,83 @@ test('get_prices accepts symbols as an array and as a comma-separated string', (
   assert.equal(prices.build({ symbols: fromString }).query.symbols, 'BTC,ETH');
 });
 
-test('get_prices with no symbols still means "all tracked coins"', () => {
+test('get_prices with no symbols explains that symbols are required', () => {
+  // The backend has no all-coins mode: it answers 400 "No valid symbols resolved".
   const prices = TYPED_TOOLS.find((t) => t.name === 'get_prices');
-  assert.equal(prices.build({}).query.symbols, undefined);
+  assert.throws(() => prices.build({}), /symbols is required.*scan_coins/);
+  assert.throws(() => prices.build({ symbols: [] }), /symbols is required/);
+});
+
+test('fields that would keep nothing keeps everything and says which keys exist', () => {
+  // Live shapes from mcp.shumi.ai, 2026-12-19.
+  const prices = { prices: { bitcoin: { price: 1 } }, ts: 1 };
+  assert.deepEqual(applyFilters(prices, { fields: 'price' }), prices);
+  assert.match(fieldsNote(prices, 'price'), /price is not a top-level key here\. Top-level keys: prices, ts\./);
+  assert.equal(fieldsNote(prices, 'prices'), undefined);
+  assert.deepEqual(applyFilters(prices, { fields: 'prices' }), { prices: prices.prices });
+
+  const names = ['Ethereum', 'Hyperliquid'];
+  assert.deepEqual(applyFilters(names, { fields: 'symbol,price' }), names);
+  assert.match(fieldsNote(names, 'symbol,price'), /rows here are plain values/);
+
+  const rows = [{ a: 1, b: 2 }];
+  assert.equal(fieldsNote(rows, 'a'), undefined);
+  assert.match(fieldsNote(rows, 'zzz'), /no row has zzz\. Row keys: a, b\./);
+  assert.deepEqual(applyFilters(rows, { fields: 'zzz' }), rows);
+  assert.equal(fieldsNote([], 'a'), undefined);
+  assert.equal(fieldsNote(rows, undefined), undefined);
+});
+
+test('get_coin_historical validates the live body with a numeric fundingRate', () => {
+  // coin/historical/ETH?amount=7&interval=d on 2026-12-20: fundingRate is a number,
+  // openInterest a decimal string. The old schema took the tool down on it.
+  const live = {
+    coinId: 'ethereum', marketCap: '178756815117', volume: '4809097809',
+    openInterest: '10700000000.000000000000000000000000000000', fundingRate: 0.002554,
+    futuresVolume24h: '11900000000.000000000000000000000000000000', priceUSD: 1470.47,
+  };
+  assert.equal(DATA_SCHEMAS.get_coin_historical.safeParse(live).success, true);
+  assert.equal(DATA_SCHEMAS.get_coin_historical.safeParse({ ...live, fundingRate: null, openInterest: null }).success, true);
+});
+
+test('a type drift upstream costs one field, not the whole answer', () => {
+  const schema = z.object({
+    data: z.object({ symbol: z.string().optional(), score: z.number().nullable().optional(), rows: z.array(z.object({ n: z.number().optional() }).loose()).optional() }).loose(),
+    meta: z.unknown().optional(),
+  });
+  const ok = { data: { symbol: 'BTC', score: 1 } };
+  assert.deepEqual(conformStructured(schema, ok), { structuredContent: ok, mismatches: undefined });
+
+  const drift = { data: { symbol: 'BTC', score: '1.5', extra: true, rows: [{ n: 1 }, { n: 'two', keep: 1 }] }, meta: { ts: 1 } };
+  const out = conformStructured(schema, drift);
+  assert.deepEqual(out.mismatches.sort(), ['rows.1.n', 'score']);
+  assert.deepEqual(out.structuredContent.data, { symbol: 'BTC', extra: true, rows: [{ n: 1 }, { keep: 1 }] });
+  assert.deepEqual(out.structuredContent.meta, { ts: 1, _schema_mismatch: out.mismatches });
+  assert.equal(schema.safeParse(out.structuredContent).success, true);
+  assert.equal(drift.data.score, '1.5', 'the input is not mutated');
+
+  // The payload root has the wrong type: nothing to remove, left for the SDK to report.
+  const root = { data: 'oops' };
+  assert.deepEqual(conformStructured(schema, root), { structuredContent: root, mismatches: undefined });
+});
+
+test('conformResult repairs a typed tool answer and leaves untyped tools alone', () => {
+  const res = { content: [{ type: 'text', text: 'x' }], structuredContent: { data: { symbol: 'BTC', score: 'high' } } };
+  const fixed = conformResult('get_signal', res);
+  assert.equal(fixed.structuredContent.data.score, undefined);
+  assert.deepEqual(fixed.structuredContent.meta._schema_mismatch, ['score']);
+  assert.equal(fixed.content, res.content, 'the text block is untouched');
+  assert.equal(conformResult('get_signal', { ...res, structuredContent: { data: { symbol: 'BTC', score: 2 } } }).structuredContent.meta, undefined);
+  assert.equal(conformResult('search_web', res), res);
+});
+
+test('get_category_performance takes days as a number or as a numeric string', () => {
+  const days = byName('get_category_performance').inputSchema.days;
+  assert.equal(days.parse(30), 30);
+  assert.equal(days.parse('30'), 30);
+  assert.equal(days.parse(undefined), 7);
+  assert.throws(() => days.parse('31'));
+  assert.throws(() => days.parse(31));
 });
 
 test('a comma-separated string tolerates spacing and empty entries', () => {

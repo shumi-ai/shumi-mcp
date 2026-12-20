@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { apiGet, askQuery, ApiError } from '../http-client.js';
 import { toMcpError } from '../errorMap.js';
 import { capture } from '../telemetry.js';
-import { unwrap, applyFilters, result } from './util.js';
+import { unwrap, applyFilters, fieldsNote, conformStructured, result } from './util.js';
 import { canonicalCategory, rowsOf } from './scanResolve.js';
 
 /**
@@ -34,6 +34,19 @@ export const COIN_RISK_DESCRIPTION =
 function outputSchemaFor(toolName) {
   const dataSchema = DATA_SCHEMAS[toolName];
   return dataSchema ? { ...SHARED_OUTPUT_SCHEMA, data: dataSchema } : SHARED_OUTPUT_SCHEMA;
+}
+
+/**
+ * Last step of every typed tool: make the structured half of the answer pass
+ * the declared output schema (see `conformStructured`). A mismatch is reported
+ * to telemetry by field path only, never by value.
+ */
+export function conformResult(toolName, res) {
+  if (!DATA_SCHEMAS[toolName] || !res?.structuredContent) return res;
+  const { structuredContent, mismatches } = conformStructured(z.object(outputSchemaFor(toolName)), res.structuredContent);
+  if (!mismatches) return res;
+  capture('mcp.output_schema_mismatch', { tool_name: toolName, paths: mismatches.slice(0, 20) });
+  return { ...res, structuredContent };
 }
 
 const SHARED_OUTPUT_SCHEMA = {
@@ -202,18 +215,22 @@ export const TYPED_TOOLS = [
   {
     name: 'get_prices',
     title: 'Bulk live prices',
-    description: 'Bulk live prices, optionally with 4h/24h/7d baseline overlays. Omit symbols for the full tracked set.',
+    description: 'Live prices for the symbols you name, optionally with 4h/24h/7d baseline overlays. For a ranked list of coins use scan_coins.',
     inputSchema: {
-      symbols: SYMBOL_LIST.optional().describe('Symbols as an array ["BTC","ETH"] or a comma-separated string "BTC,ETH". Omit for all tracked coins.'),
+      // Optional in the schema so a call without it gets the explanation below
+      // and not a bare validation error. The backend has no "all coins" mode.
+      symbols: SYMBOL_LIST.optional().describe('Required. Symbols as an array ["BTC","ETH"] or a comma-separated string "BTC,ETH".'),
       baselines: z.boolean().optional().describe('Include 4h/24h/7d baseline price overlay.'),
     },
     listFilters: true,
     // The route takes a comma-separated string on the wire regardless of the
     // shape the caller used.
-    build: ({ symbols, baselines }) => ({
-      route: 'market/prices',
-      query: { symbols: symbols?.length ? symbols.join(',') : undefined, ...(baselines ? { baselines: '1' } : {}) },
-    }),
+    build: ({ symbols, baselines }) => {
+      if (!symbols?.length) {
+        throw badRequest('symbols is required, e.g. "BTC,ETH". There is no all-coins mode; use scan_coins for a ranked list.');
+      }
+      return { route: 'market/prices', query: { symbols: symbols.join(','), ...(baselines ? { baselines: '1' } : {}) } };
+    },
   },
   {
     name: 'scan_trends',
@@ -595,7 +612,11 @@ export const TYPED_TOOLS = [
     description:
       'Rank categories (sectors) by price performance over 7, 14 or 30 days. view=sectors (default) ranks the curated sectors, view=all every category. order=best (default) or worst first. Answers "which sector is leading?" and "what is lagging?". For the members or trend breakdown of one category use get_category.',
     inputSchema: {
-      days: z.union([z.literal(7), z.literal(14), z.literal(30)]).default(7).describe('Look-back window in days: 7, 14 or 30.'),
+      // Some hosts send numbers as strings; "30" means 30.
+      days: z
+        .union([z.literal(7), z.literal(14), z.literal(30), z.enum(['7', '14', '30']).transform(Number)])
+        .default(7)
+        .describe('Look-back window in days: 7, 14 or 30.'),
       view: z.enum(['sectors', 'all']).optional().describe('sectors = curated sector set (default), all = every category.'),
       order: z.enum(['best', 'worst']).optional().describe('best = top performers first (default), worst = laggards first.'),
       limit: z.number().int().positive().max(100).optional().describe('Rows to return.'),
@@ -710,9 +731,10 @@ export const DATA_SCHEMAS = {
   get_coin_historical: z.object({
     "marketCap": z.unknown().optional(),
     "volume": z.unknown().optional(),
-    "openInterest": z.string().nullable().optional(),
-    "fundingRate": z.string().nullable().optional(),
-    "futuresVolume24h": z.string().nullable().optional(),
+    // The backend sends decimals as strings and `fundingRate` as a number.
+    "openInterest": z.union([z.string(), z.number()]).nullable().optional(),
+    "fundingRate": z.union([z.string(), z.number()]).nullable().optional(),
+    "futuresVolume24h": z.union([z.string(), z.number()]).nullable().optional(),
     "priceUSD": z.number().nullable().optional(),
   }).loose(),
   // verified against `shumi market health`
@@ -948,12 +970,14 @@ function registerTyped(server, def) {
         if (def.listFilters) {
           // Apply the caller's filters, but default-cap when they didn't set `top`.
           const top = args.top ?? DEFAULT_LIST_CAP;
+          const note = fieldsNote(applyFilters(data, { top }), args.fields);
+          if (note) summary = summary ? `${summary} ${note}` : note;
           data = applyFilters(data, { ...args, top });
         }
-        return result(data, {
+        return conformResult(def.name, result(data, {
           summary,
           meta: env?.meta,
-        });
+        }));
       } catch (err) {
         return toMcpError(err);
       }

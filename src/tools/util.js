@@ -16,9 +16,48 @@ function pick(obj, keep) {
   return out;
 }
 
+function fieldSet(fields) {
+  return new Set(
+    String(fields)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+}
+
+/**
+ * What `fields` can and cannot do to this payload. Returns undefined when it
+ * applies normally, otherwise a one-line note for the summary.
+ *
+ * `fields` whitelists TOP-LEVEL keys. Before this check, a name that sat one
+ * level down (`fields: "price"` on `{ prices: {...}, ts }`) or that did not
+ * exist returned `{}` with no explanation, and on a list of plain names it was
+ * silently ignored. Now a request that would keep nothing keeps everything and
+ * says which keys exist.
+ */
+export function fieldsNote(data, fields) {
+  if (!fields) return undefined;
+  const keep = fieldSet(fields);
+  if (!keep.size) return undefined;
+  const asked = [...keep].join(', ');
+  if (Array.isArray(data)) {
+    const rows = data.filter((r) => r && typeof r === 'object' && !Array.isArray(r));
+    if (!data.length) return undefined;
+    if (!rows.length) return `[fields ignored: rows here are plain values, not objects, so there is nothing to select.]`;
+    if (rows.some((r) => [...keep].some((k) => k in r))) return undefined;
+    return `[fields ignored: no row has ${asked}. Row keys: ${Object.keys(rows[0]).slice(0, 25).join(', ')}.]`;
+  }
+  if (data && typeof data === 'object') {
+    if ([...keep].some((k) => k in data)) return undefined;
+    return `[fields ignored: ${asked} is not a top-level key here. Top-level keys: ${Object.keys(data).slice(0, 25).join(', ')}.]`;
+  }
+  return undefined;
+}
+
 /**
  * --top / --fields equivalents. `top` slices an array (or the first
- * array-valued field of an object); `fields` whitelists top-level keys.
+ * array-valued field of an object); `fields` whitelists top-level keys. A
+ * `fields` value that would keep nothing is not applied (see `fieldsNote`).
  */
 export function applyFilters(data, { top, fields } = {}) {
   let d = data;
@@ -32,13 +71,8 @@ export function applyFilters(data, { top, fields } = {}) {
       }
     }
   }
-  if (fields) {
-    const keep = new Set(
-      String(fields)
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    );
+  if (fields && !fieldsNote(d, fields)) {
+    const keep = fieldSet(fields);
     if (Array.isArray(d)) {
       d = d.map((row) => (row && typeof row === 'object' ? pick(row, keep) : row));
     } else if (d && typeof d === 'object') {
@@ -46,6 +80,59 @@ export function applyFilters(data, { top, fields } = {}) {
     }
   }
   return d;
+}
+
+/**
+ * Make `structuredContent` pass the tool's declared output schema, so a type
+ * drift upstream costs one field and not the whole answer.
+ *
+ * The SDK validates structuredContent against outputSchema and fails the call
+ * when it does not match. `get_coin_historical` went down that way: the schema
+ * said `fundingRate` is a string, the backend sends a number whenever futures
+ * data exists, and the caller got "Output validation error" in place of data.
+ *
+ * On a mismatch this removes the offending leaves from structuredContent only
+ * and lists them in `meta._schema_mismatch`. The text block keeps the full
+ * payload, so nothing is lost for the model. A mismatch that has no removable
+ * path (the payload root is the wrong type) is left for the SDK to report.
+ *
+ * `schema` is a zod object for the whole envelope. Returns
+ * `{ structuredContent, mismatches }`; `mismatches` is undefined when valid.
+ */
+export function conformStructured(schema, structuredContent) {
+  let current = structuredContent;
+  const removed = [];
+  for (let pass = 0; pass < 5; pass++) {
+    const parsed = schema.safeParse(current);
+    if (parsed.success) break;
+    const paths = parsed.error.issues.map((i) => i.path).filter((path) => path.length >= 2 && path[0] === 'data');
+    if (!paths.length) return { structuredContent, mismatches: undefined };
+    current = structuredClone(current);
+    for (const path of paths) {
+      let node = current;
+      for (const key of path.slice(0, -1)) node = node?.[key];
+      const last = path[path.length - 1];
+      if (node && typeof node === 'object' && !Array.isArray(node) && last in node) {
+        delete node[last];
+        removed.push(path.slice(1).join('.'));
+      } else if (Array.isArray(node)) {
+        // A wrong-typed array element: drop the whole list it sits in.
+        let parent = current;
+        for (const key of path.slice(0, -2)) parent = parent?.[key];
+        const listKey = path[path.length - 2];
+        if (parent && typeof parent === 'object' && !Array.isArray(parent)) {
+          delete parent[listKey];
+          removed.push(path.slice(1, -1).join('.'));
+        }
+      }
+    }
+  }
+  if (!removed.length || !schema.safeParse(current).success) return { structuredContent, mismatches: undefined };
+  const mismatches = [...new Set(removed)];
+  return {
+    structuredContent: { ...current, meta: { ...(current.meta || {}), _schema_mismatch: mismatches } },
+    mismatches,
+  };
 }
 
 /**
