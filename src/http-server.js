@@ -6,6 +6,7 @@ import { runWithRequest } from './request-context.js';
 import { resolveRequestToken } from './request-token.js';
 import { initTelemetry, capture, shutdownTelemetry } from './telemetry.js';
 import { primeFreeTier } from './free-tier.js';
+import { AGENT_PHONEBOOK_PATH, agentPhonebookListing } from './agent-phonebook.js';
 
 // Initialize PostHog once for the lifetime of the HTTP server (multi-tenant:
 // each request is attributed to its own bearer token inside the tool handler).
@@ -125,6 +126,11 @@ const server = http.createServer(async (req, res) => {
   // RFC 9728 Protected Resource Metadata — only advertised once an AS is set.
   if (AUTH_SERVER && url.pathname === '/.well-known/oauth-protected-resource') {
     return writeJson(res, 200, protectedResourceMetadata());
+  }
+
+  // Ownership proof for the Agent Phonebook directory (see agent-phonebook.js).
+  if (url.pathname === AGENT_PHONEBOOK_PATH && (req.method === 'GET' || req.method === 'HEAD')) {
+    return writeJson(res, 200, agentPhonebookListing());
   }
 
   // MCP directories (brick.blue and others) link the bare host, so a browser or
