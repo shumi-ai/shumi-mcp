@@ -6,6 +6,17 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-20
+
+### Fixed
+- `get_coin_historical` no longer fails with "Output validation error" when futures data exists: `fundingRate` arrives as a number, and the declared output shape accepted only a string.
+- A type drift in a backend answer now costs one field, not the whole call. The field is dropped from the structured answer and listed in `meta._schema_mismatch`; the text answer stays complete.
+- `fields` that would keep nothing (a nested or unknown key, or rows that are plain names) keeps the whole answer and says which keys exist. It used to return `{}` with no explanation.
+- `get_category_performance` takes `days` as `"30"` as well as `30`.
+
+### Changed
+- `get_prices` says that `symbols` is required. The description promised an all-coins mode the backend does not have; a call without symbols now gets an explanation and a pointer to `scan_coins`.
+
 ## [1.6.2] - 2026-12-19
 
 ### Fixed
