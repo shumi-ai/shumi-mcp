@@ -6,6 +6,14 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.6.4] - 2026-12-20
+
+### Security
+- Updated `@modelcontextprotocol/server` (2.0.0 to 2.6), `@modelcontextprotocol/node` (2.0.0 to 2.1), `zod` and the transitive `hono` packages. This clears every `npm audit` finding, among them three rated high in the server SDK and one in `zod`.
+
+### Added
+- The hosted server answers `GET /.well-known/agent-phonebook.json`, the ownership file for the Agent Phonebook directory listing.
+
 ## [1.6.3] - 2026-12-20
 
 ### Fixed
