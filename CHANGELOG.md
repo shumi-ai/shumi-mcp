@@ -6,7 +6,10 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-21
+
 ### Added
+- `get_coin_positioning`: share of accounts long on Binance, Bybit and OKX, compared with where that coin usually sits over the past 30 days. It leads with a summary in words, because a high long share alone is normal on most coins.
 - Hosted server: sign in with a Shumi account from hosts that support OAuth, such as ChatGPT and Claude, instead of pasting a key. Off until an authorization server is configured. API keys keep working.
 
 ## [1.6.4] - 2026-12-20

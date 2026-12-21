@@ -1,6 +1,6 @@
 {
   "name": "@shumi-ai/mcp",
-  "version": "1.6.4",
+  "version": "1.7.0",
   "description": "Shumi crypto trade-intelligence MCP server — the market intelligence the shumi CLI provides, for any MCP client.",
   "type": "module",
   "author": {

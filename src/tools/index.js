@@ -592,6 +592,34 @@ export const TYPED_TOOLS = [
     }),
   },
   {
+    name: 'get_coin_positioning',
+    title: 'Long/short positioning',
+    description:
+      'Are longs or shorts crowded on a coin? Share of accounts long on Binance, Bybit and OKX perps, compared with where that coin usually sits over the past 30 days, plus Binance top traders by position size. Lead with the summary it returns. Most accounts are long on most coins most of the time, so a high `longPct` alone is not crowding: judge by `vsUsual` (higher, normal, lower) and `usual`. All-accounts readings count accounts, not money; only top traders by position size weigh size. Venues often differ, so name them and never average. It describes positioning now and does not forecast price. Use this instead of web search for long/short ratios. For what longs or shorts pay, use get_funding_momentum; for holders and wallets on chain, get_coin_onchain. `not_listed` means no perp for this coin on these venues; if `otherAsset` is filled, the perps on that ticker belong to another coin.',
+    inputSchema: {
+      symbol: z.string().trim().regex(/^\$?[A-Za-z0-9]{1,20}$/, 'symbol must be a ticker of 1-20 letters or digits, e.g. SOL').describe('Coin ticker, e.g. SOL. Not a coin name.'),
+      coinId: z.string().optional().describe('Coin id when several coins share the ticker.'),
+    },
+    build: ({ symbol, coinId }) => ({
+      route: `coin/positioning/${encodeURIComponent(symbol.trim().replace(/^\$/, ''))}`,
+      query: { coinId },
+    }),
+    async run(args, get) {
+      const { route, query } = this.build(args);
+      const env = await get(route, query);
+      const d = unwrap(env);
+      // Some agents read only the summary, so a venue that is missing from it is named there.
+      const others = (d?.otherAsset ?? []).map((o) => o.note).filter(Boolean);
+      const failed = (d?.unavailable ?? []).map((u) => u.label).filter(Boolean);
+      let lead = d?.summary;
+      if (d?.status === 'not_listed') {
+        lead = others.length ? `${d.symbol}: no long share for this coin.` : `${d.symbol}: no perp on Binance, Bybit or OKX.`;
+      }
+      const summary = [lead, ...others, failed.length ? `No answer from: ${failed.join('; ')}.` : ''].filter(Boolean).join(' ');
+      return { env, summary: summary || undefined };
+    },
+  },
+  {
     name: 'get_coin_quote_trends',
     title: 'Coin trend per quote currency',
     description:
