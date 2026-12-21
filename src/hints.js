@@ -57,7 +57,20 @@ export function billingHint() {
   return "You've used your free Shumi queries. Upgrade at https://shumi.ai — Plus is $20/mo (50 queries/day), Pro is $200/mo (unlimited). Holding $SHUMI also grants access.";
 }
 
+/**
+ * Callers who signed in from a host such as ChatGPT have no key to create, and ChatGPT's app rules
+ * forbid upgrade links in tool answers, so these name the plan and link nothing.
+ */
+function signedInHint(status) {
+  if (status === 401 || status === 403) return 'Reconnect Shumi in your app settings to sign in again.';
+  if (status === 402 || status === 429) {
+    return 'Your Shumi plan has no queries left right now. The daily allowance resets at 00:00 UTC. Plus includes 50 a day, Pro is unlimited.';
+  }
+  return undefined;
+}
+
 export function defaultHint(status) {
+  if (currentRequest()?.oauth) return signedInHint(status);
   if (status === 401 || status === 403) return authHint();
   if (status === 402 || status === 429) return billingHint();
   return undefined;

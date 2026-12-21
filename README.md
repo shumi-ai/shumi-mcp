@@ -117,13 +117,18 @@ because Smithery injects session config that way.
 
 One thing to know before buying for a team: a `static_headers` credential is **shared by the
 organisation, not per user**. Everyone connecting through that connector shares one Shumi account,
-one free-tier allowance and one quota. Per-user metering needs OAuth — see `docs/oauth-plan.md`.
+one free-tier allowance and one quota. With sign-in (below), each user has their own.
 
-An unauthenticated call is answered with **`200` and an in-band `AUTH_REQUIRED` error, not `401`**.
-That is deliberate: Claude treats a `401` as the start of an OAuth flow, and a server with no
-authorization server behind it would send the client into a handshake that cannot complete. The
-`401` path exists but is gated behind `SHUMI_MCP_AUTH_SERVER`, so it lights up only once there is an
-authorization server to point at.
+### Signing in (OAuth)
+
+Setting `SHUMI_MCP_AUTH_SERVER` (the authorization server's address) and `SHUMI_MCP_PUBLIC_URL` turns
+sign-in on. A request without a token then gets a `401` that points at
+`/.well-known/oauth-protected-resource/mcp`, which is how ChatGPT and Claude find the sign-in page. An
+expired sign-in token gets a `401` too, so the host refreshes it. API keys work as before.
+
+With it unset, an unauthenticated call is answered with **`200` and an in-band `AUTH_REQUIRED` error,
+not `401`**: a `401` with no authorization server behind it would send the client into a handshake that
+cannot complete.
 
 **The server is stateless.** One endpoint serves both protocol revisions:
 

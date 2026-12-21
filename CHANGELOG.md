@@ -6,6 +6,9 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- Hosted server: sign in with a Shumi account from hosts that support OAuth, such as ChatGPT and Claude, instead of pasting a key. Off until an authorization server is configured. API keys keep working.
+
 ## [1.6.4] - 2026-12-20
 
 ### Security
