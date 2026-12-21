@@ -57,6 +57,7 @@ be passed through verbatim and fail as an invalid key.
 `get_regime`, `get_signal`, `get_signal_quality`, `get_pair_suggestions`, `list_rwa_assets`,
 `get_rwa_asset`, `get_unlocks`, `get_unlock_calendar`, `get_holders`, `get_wallets`, `get_futures_signals`, `get_basket`,
 `get_transcripts`, `get_fast_moves`, `get_coinbase_premium`, `get_btc_kalman50`, `get_coin_onchain`,
+`get_coin_positioning`,
 `get_coin_quote_trends`, `get_category_performance`, `get_rwa_screener`, `get_recent_tweets`.
 
 **Real-world assets** (`list_rwa_assets`, `get_rwa_asset`) cover stocks, ETFs, commodities,
