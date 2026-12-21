@@ -6,7 +6,8 @@ client (Claude Desktop, Claude Code, Cursor, agents).
 
 It's a thin wrapper over Shumi's data API: prices, trends, funding rates, sentiment, narratives,
 market regime, synthesized signals, pair / delta-neutral ideas, real-world assets, holder and
-wallet tracking, and transcript highlights. All tools are read-only.
+wallet tracking, and transcript highlights. The alert tools can change your account's alerts; every
+other tool is read-only.
 
 ## Quick start
 
@@ -65,6 +66,10 @@ coin tools will not find them.
 
 **Free-form:** `ask_shumi` (natural-language questions — Shumi classifies, fetches, and synthesizes)
 and `search_web`.
+
+**Alerts:** `check_alert`, `create_alert`, `list_alerts`, `update_alert`, `list_alert_fires` and
+`link_telegram` set and manage condition alerts on your Shumi account. Fires go to the Telegram chat
+you link, also after the session ends.
 
 List-returning tools accept `top` (keep first N items) and `fields` (comma-separated keys to keep)
 to save tokens.
