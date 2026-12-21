@@ -6,6 +6,7 @@ import { runWithRequest } from './request-context.js';
 import { resolveRequestToken } from './request-token.js';
 import { initTelemetry, capture, shutdownTelemetry } from './telemetry.js';
 import { primeFreeTier } from './free-tier.js';
+import { challenge, createTokenCheck, metadataPaths } from './oauth.js';
 import { AGENT_PHONEBOOK_PATH, agentPhonebookListing } from './agent-phonebook.js';
 
 // Initialize PostHog once for the lifetime of the HTTP server (multi-tenant:
@@ -32,7 +33,7 @@ primeFreeTier(); // fire-and-forget; the hint drops its numbers until it lands
  * Auth inherits the CLI model: each request carries `Authorization: Bearer
  * shumi_sk_*`, threaded to the upstream call through AsyncLocalStorage so
  * multiple users share one process safely. Server-side tiers/quota/x402 still
- * apply. (OAuth 2.1 metadata-discovery is the Phase-3 standards upgrade.)
+ * apply. With SHUMI_MCP_AUTH_SERVER set, hosts can also sign the user in (oauth.js); keys keep working.
  */
 
 const PORT = Number(process.env.PORT || 8787);
@@ -45,15 +46,24 @@ const ALLOWED_ORIGINS = (process.env.SHUMI_MCP_ALLOWED_ORIGINS || '')
   .map((s) => s.trim())
   .filter(Boolean);
 
-// Forward-compat OAuth (Phase 2). When an Authorization Server is configured
-// (the thin Stytch-over-Dynamic AS), we advertise it per RFC 9728 so connector
-// clients (Claude Desktop/web, ChatGPT) can discover it. Until then this is
-// dormant and the server runs on Bearer `shumi_sk_*` only — no behavior change.
-const AUTH_SERVER = process.env.SHUMI_MCP_AUTH_SERVER || '';
+// Sign-in (OAuth). Setting the authorization server is the switch: it is advertised per RFC 9728, and a
+// request without a token gets 401 instead of an anonymous tool list, which is what makes ChatGPT and
+// Claude start the sign-in. Unset = API keys only.
+const AUTH_SERVER = (process.env.SHUMI_MCP_AUTH_SERVER || '').replace(/\/+$/, '');
 const PUBLIC_URL = (process.env.SHUMI_MCP_PUBLIC_URL || `http://localhost:${process.env.PORT || 8787}`).replace(/\/$/, '');
 
+const RESOURCE = `${PUBLIC_URL}${MCP_PATH}`;
+const METADATA_PATHS = metadataPaths(MCP_PATH);
+const checkToken = AUTH_SERVER ? createTokenCheck({ issuer: AUTH_SERVER, audience: RESOURCE }) : null;
+
 function protectedResourceMetadata() {
-  return { resource: `${PUBLIC_URL}${MCP_PATH}`, authorization_servers: [AUTH_SERVER] };
+  return {
+    resource: RESOURCE,
+    authorization_servers: [AUTH_SERVER],
+    bearer_methods_supported: ['header'],
+    resource_name: 'Shumi',
+    resource_documentation: DOCS_URL,
+  };
 }
 
 // One handler for both eras (see mcp-handler.js for the era rules).
@@ -124,7 +134,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // RFC 9728 Protected Resource Metadata — only advertised once an AS is set.
-  if (AUTH_SERVER && url.pathname === '/.well-known/oauth-protected-resource') {
+  if (AUTH_SERVER && METADATA_PATHS.includes(url.pathname)) {
     return writeJson(res, 200, protectedResourceMetadata());
   }
 
@@ -147,11 +157,12 @@ const server = http.createServer(async (req, res) => {
 
   const token = resolveRequestToken(req, url);
 
-  // When OAuth is enabled, an unauthenticated MCP request gets a spec-compliant
-  // 401 pointing at the metadata document so clients can start the OAuth dance.
-  if (AUTH_SERVER && !token) {
-    res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${PUBLIC_URL}/.well-known/oauth-protected-resource"`);
-    return rpcError(res, 401, 'Authentication required');
+  // With sign-in on, no token or a spent one gets a 401 that points at the metadata document, so the
+  // host signs in or refreshes. API keys and CLI logins are not checked here, only upstream.
+  const session = checkToken && token ? await checkToken(token) : { oauth: false };
+  if (checkToken && (!token || session.invalid)) {
+    res.setHeader('WWW-Authenticate', challenge(`${PUBLIC_URL}${METADATA_PATHS[1]}`, session.invalid));
+    return rpcError(res, 401, session.invalid ? 'Sign-in expired' : 'Authentication required');
   }
 
   if (!originAllowed(req.headers.origin)) {
@@ -161,7 +172,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const body = req.method === 'POST' ? await readJsonBody(req) : undefined;
     // Attribution needs the caller's token, so capture inside the context.
-    return await runWithRequest({ token }, () => {
+    return await runWithRequest({ token, oauth: session.oauth, userId: session.userId }, () => {
       captureSessionStart(body);
       return handleMcp(req, res, body);
     });

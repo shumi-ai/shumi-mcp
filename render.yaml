@@ -20,7 +20,7 @@ services:
       # Override the data API base only for preview/self-host (defaults to prod).
       - key: SHUMI_API_URL
         sync: false
-      # Set ONLY when the Phase 2 OAuth authorization server exists.
+      # Turns sign-in on. Must equal MCP_OAUTH_ISSUER on coinrotator-ai. Unset = API keys only.
       - key: SHUMI_MCP_AUTH_SERVER
         sync: false
       # PostHog product analytics. Both have sane defaults baked in (managed

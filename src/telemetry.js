@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PostHog } from 'posthog-node';
 import { getToken, getDeviceId, getWalletAddress } from './config.js';
+import { currentRequest } from './request-context.js';
 
 /**
  * PostHog product analytics for the Shumi MCP server. Mirrors the canonical
@@ -23,6 +24,8 @@ import { getToken, getDeviceId, getWalletAddress } from './config.js';
  *     bearer token (per-user, pseudonymous, never the secret itself). The
  *     wallet is unknown here; coinrotator-ai's stitchToWallet() aliases the
  *     same token-hash into the wallet person server-side on authentication.
+ *     A signed-in host (oauth.js) gets a new token every hour, so there the id is
+ *     the Shumi user id, the same one coinrotator-ai stitches to the wallet.
  */
 
 const DEFAULT_KEY = 'phc_xBnChEMGfPyg3CUKngxDcQsespURUnWKaUrfBdOOCyI';
@@ -156,6 +159,8 @@ function tokenDistinctId() {
 function distinctId() {
   const wallet = localWallet();
   if (wallet) return wallet;
+  const signedInUser = currentRequest()?.userId;
+  if (signedInUser) return signedInUser;
   const tokenId = tokenDistinctId();
   if (tokenId) return tokenId;
   try {
