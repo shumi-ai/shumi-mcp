@@ -23,13 +23,13 @@ function codeForStatus(status) {
 }
 
 /**
- * The message a caller may see. The API's payment message quotes a price and links to checkout, which
- * ChatGPT's app rules forbid in a tool answer, so callers who signed in from a host get a plain one.
+ * The message a caller may see. The API's quota messages quote prices, link to checkout or suggest a
+ * bigger plan, which ChatGPT's app rules forbid in a tool answer, so callers who signed in from a host get a plain one.
  */
 export function errorMessage(err) {
   const e = err?.body?.error;
   const message = (e && typeof e === 'object' && e.message) || (typeof e === 'string' && e) || err?.message || 'Request failed';
-  const sells = err?.status === 402 || (err?.status === 429 && /https?:/.test(message));
+  const sells = err?.status === 402 || (err?.status === 429 && /https?:|\$\d|upgrade|subscribe/i.test(message));
   return sells && currentRequest()?.oauth ? 'This Shumi account has no queries left right now.' : message;
 }
 

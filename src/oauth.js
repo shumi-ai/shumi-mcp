@@ -52,8 +52,15 @@ export function createTokenCheck({ issuer, audience }) {
   };
 }
 
+/**
+ * The one permission a host has to ask for. Without it, hosts ask for everything the authorization server
+ * offers (name, picture, email). Its description is what the user reads on the approval page. It must be a
+ * default scope at the authorization server, which otherwise refuses the sign-in.
+ */
+export const SCOPE = 'shumi:read';
+
 /** `WWW-Authenticate` for a 401. `invalid` is set when a token was sent but is no longer good. */
 export function challenge(metadataUrl, invalid) {
   const error = invalid ? 'error="invalid_token", error_description="The access token expired or is invalid", ' : '';
-  return `Bearer ${error}resource_metadata="${metadataUrl}"`;
+  return `Bearer ${error}scope="${SCOPE}", resource_metadata="${metadataUrl}"`;
 }

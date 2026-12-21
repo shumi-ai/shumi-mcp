@@ -99,7 +99,7 @@ test('no token: 401 that points at the metadata document', async () => {
   const res = await rpc(on, null, 'initialize');
   assert.equal(res.status, 401);
   const header = res.headers.get('www-authenticate');
-  assert.equal(header, `Bearer resource_metadata="${PUBLIC_URL}/.well-known/oauth-protected-resource/mcp"`);
+  assert.equal(header, `Bearer scope="shumi:read", resource_metadata="${PUBLIC_URL}/.well-known/oauth-protected-resource/mcp"`);
 });
 
 test('metadata is served at both paths and names the authorization server', async () => {
@@ -107,6 +107,7 @@ test('metadata is served at both paths and names the authorization server', asyn
     const body = await (await fetch(on + path)).json();
     assert.equal(body.resource, RESOURCE);
     assert.deepEqual(body.authorization_servers, [authServer.url]);
+    assert.deepEqual(body.scopes_supported, ['shumi:read']);
   }
 });
 
@@ -148,7 +149,14 @@ test('a 402 with a price and a checkout link never reaches a signed-in caller', 
   const t = await token();
   const risk = async (bearer) => (await rpc(on, bearer, 'tools/call', { name: 'get_coin_risk', arguments: { symbols: 'BTC,ETH' } })).text();
   const [tool, rows, keyed] = [await callTool(on, t), await risk(t), await callTool(on, 'shumi_sk_abc.def')];
+  apiStatus = 429;
+  apiBody = { error: { code: 'RATE_LIMITED', message: 'Quota exceeded (5/5 on free); resets at 00:00 UTC, or subscribe for a daily allowance' } };
+  const quota = await callTool(on, t);
+  apiBody = { error: { code: 'RATE_LIMITED', message: 'Too many requests; try again shortly.' } };
+  const busy = await callTool(on, t);
   apiStatus = 200;
+  assert.doesNotMatch(quota, /subscribe/);
+  assert.match(busy, /try again shortly/);
   assert.match(tool, /no queries left/);
   assert.doesNotMatch(tool, sells);
   assert.match(rows, /no queries left/);

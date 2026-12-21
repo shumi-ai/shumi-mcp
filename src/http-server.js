@@ -6,7 +6,7 @@ import { runWithRequest } from './request-context.js';
 import { resolveRequestToken } from './request-token.js';
 import { initTelemetry, capture, shutdownTelemetry } from './telemetry.js';
 import { primeFreeTier } from './free-tier.js';
-import { challenge, createTokenCheck, metadataPaths } from './oauth.js';
+import { challenge, createTokenCheck, metadataPaths, SCOPE } from './oauth.js';
 import { AGENT_PHONEBOOK_PATH, agentPhonebookListing } from './agent-phonebook.js';
 
 // Initialize PostHog once for the lifetime of the HTTP server (multi-tenant:
@@ -61,6 +61,7 @@ function protectedResourceMetadata() {
     resource: RESOURCE,
     authorization_servers: [AUTH_SERVER],
     bearer_methods_supported: ['header'],
+    scopes_supported: [SCOPE],
     resource_name: 'Shumi',
     resource_documentation: DOCS_URL,
   };
