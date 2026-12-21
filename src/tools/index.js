@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { apiGet, askQuery, ApiError } from '../http-client.js';
-import { toMcpError } from '../errorMap.js';
+import { errorMessage, toMcpError } from '../errorMap.js';
 import { capture } from '../telemetry.js';
 import { unwrap, applyFilters, fieldsNote, conformStructured, result } from './util.js';
 import { canonicalCategory, rowsOf } from './scanResolve.js';
@@ -987,7 +987,7 @@ function registerTyped(server, def) {
 
 export function buildRiskRows(envs) {
   return envs.map(({ s, env, err }) => {
-    if (err) return { symbol: s.toUpperCase(), error: err.message };
+    if (err) return { symbol: s.toUpperCase(), error: errorMessage(err) };
     // Server may nest as { data: {...} } inside the envelope's data. Return the
     // contract unchanged so external host models receive deterministic carry.
     const data = unwrap(env)?.data ?? unwrap(env);

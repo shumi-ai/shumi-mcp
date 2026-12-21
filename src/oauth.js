@@ -27,7 +27,9 @@ const isVerdict = (err) => err instanceof errors.JOSEError && !KEY_FETCH_ERRORS.
  *   { oauth: true, invalid: reason } answer 401
  */
 export function createTokenCheck({ issuer, audience }) {
-  const jwks = createRemoteJWKSet(new URL(`${issuer}/oauth2/jwks`), { timeoutDuration: 5000 });
+  // Kept for a day, so an outage of the key endpoint does not slow every request down. A token signed
+  // with a new key still triggers a refetch.
+  const jwks = createRemoteJWKSet(new URL(`${issuer}/oauth2/jwks`), { timeoutDuration: 5000, cacheMaxAge: 86_400_000 });
   return async function check(token) {
     try {
       if (decodeJwt(token).iss !== issuer) return { oauth: false };

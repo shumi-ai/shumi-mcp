@@ -1,5 +1,6 @@
 import { ApiError } from './http-client.js';
 import { defaultHint } from './hints.js';
+import { currentRequest } from './request-context.js';
 
 /**
  * Translate an ApiError (or any thrown error) into an MCP tool result with
@@ -21,6 +22,17 @@ function codeForStatus(status) {
   return 'INTERNAL';
 }
 
+/**
+ * The message a caller may see. The API's payment message quotes a price and links to checkout, which
+ * ChatGPT's app rules forbid in a tool answer, so callers who signed in from a host get a plain one.
+ */
+export function errorMessage(err) {
+  const e = err?.body?.error;
+  const message = (e && typeof e === 'object' && e.message) || (typeof e === 'string' && e) || err?.message || 'Request failed';
+  const sells = err?.status === 402 || (err?.status === 429 && /https?:/.test(message));
+  return sells && currentRequest()?.oauth ? 'This Shumi account has no queries left right now.' : message;
+}
+
 /** Build the structured error payload (also used to shape NLP errors uniformly). */
 export function errorPayload(err) {
   const status = err instanceof ApiError ? err.status : undefined;
@@ -28,9 +40,9 @@ export function errorPayload(err) {
   const fromBody = e && typeof e === 'object' ? e : null;
 
   const code = fromBody?.code || (status !== undefined ? codeForStatus(status) : 'INTERNAL');
-  const message =
-    fromBody?.message || (typeof e === 'string' ? e : null) || err?.message || 'Request failed';
-  const hint = fromBody?.hint || (status !== undefined ? defaultHint(status) : undefined);
+  const message = errorMessage(err);
+  const ownHint = status !== undefined ? defaultHint(status) : undefined;
+  const hint = currentRequest()?.oauth ? ownHint : fromBody?.hint || ownHint;
 
   return { error: { code, message, ...(hint ? { hint } : {}) } };
 }

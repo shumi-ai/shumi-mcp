@@ -22,6 +22,7 @@ const children = [];
 let authServer;
 let api;
 let apiStatus = 200;
+let apiBody = { error: { code: 'X', message: 'no' } };
 let jwksUp = true;
 const apiTokens = [];
 
@@ -74,7 +75,7 @@ before(async () => {
   api = await listen((req, res) => {
     if (req.headers.authorization) apiTokens.push(req.headers.authorization);
     res.writeHead(apiStatus, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(apiStatus === 200 ? { data: {}, meta: {} } : { error: { code: 'X', message: 'no' } }));
+    res.end(JSON.stringify(apiStatus === 200 ? { data: {}, meta: {} } : apiBody));
   });
   [on, off] = await Promise.all([
     startServer({ SHUMI_MCP_AUTH_SERVER: `${authServer.url}/`, SHUMI_MCP_PUBLIC_URL: PUBLIC_URL }),
@@ -138,6 +139,21 @@ test('a spent allowance names the plan without a link when signed in, and links 
   assert.match(signedIn, /Plus includes 50 a day/);
   assert.doesNotMatch(signedIn, /https?:\/\//);
   assert.match(withKey, /Upgrade at https:\/\/shumi\.ai/);
+});
+
+test('a 402 with a price and a checkout link never reaches a signed-in caller', async () => {
+  const sells = /https?:\/\/|\$0|x402/i;
+  apiStatus = 402;
+  apiBody = { x402Version: 2, accepts: [], message: 'Free tier used. This route is pay-per-query: $0.05 on Base. Subscribe at https://shumi.ai/pricing.' };
+  const t = await token();
+  const risk = async (bearer) => (await rpc(on, bearer, 'tools/call', { name: 'get_coin_risk', arguments: { symbols: 'BTC,ETH' } })).text();
+  const [tool, rows, keyed] = [await callTool(on, t), await risk(t), await callTool(on, 'shumi_sk_abc.def')];
+  apiStatus = 200;
+  assert.match(tool, /no queries left/);
+  assert.doesNotMatch(tool, sells);
+  assert.match(rows, /no queries left/);
+  assert.doesNotMatch(rows, sells);
+  assert.match(keyed, sells);
 });
 
 test('switched off: anonymous tool lists work and nothing is advertised', async () => {
