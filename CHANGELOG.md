@@ -6,6 +6,9 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- `get_signal` says that `confidence` counts how many inputs answered, not how strong the verdict is, and that strength is the size of `score`.
+
 ## [1.7.1] - 2026-12-23
 
 ### Fixed
