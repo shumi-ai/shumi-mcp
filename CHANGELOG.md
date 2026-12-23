@@ -18,7 +18,9 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 - `top` works on its own in `scan_trends` and `get_pair_suggestions`. The backend kept sending 10 rows unless `limit` was set.
 - `get_pair_suggestions` refuses `exchange` in `mode=history` and `mode=signal`, which cannot apply it.
 - `get_coin_risk` and `get_funding_momentum` say which venue a funding rate comes from.
-- `get_coin_risk` no longer says every coin fits when the size limit still dropped one.
+
+### Changed
+- `get_coin_onchain` says when and how much the creator wallet sold (Solana), and mentions tokens it moved out.
 
 ### Removed
 - `archetype` on `ask_shumi`. Every value except the default failed with a server error.
