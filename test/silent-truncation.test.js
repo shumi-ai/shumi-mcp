@@ -8,6 +8,9 @@ import { TYPED_TOOLS, fitRiskRows, runTrends, registerTools } from '../src/tools
  * mcp.shumi.ai on 2026-12-22. Row sizes and counts are the live ones.
  */
 
+// The backend is stubbed; without a token the client refuses before it gets there.
+process.env.SHUMI_TOKEN = 'test-token';
+
 const bytes = (v) => Buffer.byteLength(JSON.stringify(v));
 const tool = (name) => TYPED_TOOLS.find((t) => t.name === name);
 
