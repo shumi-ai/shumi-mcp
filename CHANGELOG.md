@@ -6,6 +6,9 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+- The hosted server answers 400 to a malformed request URL and 413 to a body over 4 MB.
+
 ## [1.7.1] - 2026-12-23
 
 ### Fixed

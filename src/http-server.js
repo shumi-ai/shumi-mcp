@@ -37,6 +37,7 @@ primeFreeTier(); // fire-and-forget; the hint drops its numbers until it lands
  */
 
 const PORT = Number(process.env.PORT || 8787);
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const MCP_PATH = process.env.SHUMI_MCP_PATH || '/mcp';
 const DOCS_URL = 'https://docs.shumi.ai/agents/mcp';
 // Lock down in production by listing allowed browser origins (comma-separated).
@@ -86,21 +87,35 @@ function originAllowed(origin) {
 // here to keep the 4 MB cap and hand the parsed value over as `parsedBody`.
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
-    let raw = '';
+    const chunks = [];
+    let size = 0;
     req.on('data', (chunk) => {
-      raw += chunk;
-      if (raw.length > 4 * 1024 * 1024) reject(new Error('payload too large'));
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        // Drop what was read and ignore the rest; the caller answers 413 and closes.
+        chunks.length = 0;
+        req.removeAllListeners('data');
+        req.pause();
+        return reject(Object.assign(new Error('payload too large'), { status: 413 }));
+      }
+      chunks.push(chunk);
     });
     req.on('end', () => {
-      if (!raw) return resolve(undefined);
+      if (!size) return resolve(undefined);
       try {
-        resolve(JSON.parse(raw));
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
       } catch {
-        reject(new Error('invalid JSON body'));
+        reject(Object.assign(new Error('invalid JSON body'), { status: 400 }));
       }
     });
     req.on('error', reject);
   });
+}
+
+// Null for a request target or Host header that is not a valid URL ("//", for one).
+function parseRequestUrl(req) {
+  const base = `http://${req.headers.host || 'localhost'}`;
+  return URL.canParse(req.url, base) ? new URL(req.url, base) : null;
 }
 
 /**
@@ -127,8 +142,9 @@ function rpcError(res, status, message, id = null) {
   writeJson(res, status, { jsonrpc: '2.0', error: { code: -32000, message }, id });
 }
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
+async function handleRequest(req, res) {
+  const url = parseRequestUrl(req);
+  if (!url) return rpcError(res, 400, 'Bad request');
 
   if (url.pathname === '/health') {
     return writeJson(res, 200, { ok: true, server: 'shumi-mcp', stateless: true });
@@ -178,9 +194,24 @@ const server = http.createServer(async (req, res) => {
       return handleMcp(req, res, body);
     });
   } catch (err) {
+    if (err?.status && !res.headersSent) {
+      if (err.status === 413) {
+        res.setHeader('Connection', 'close');
+        res.once('finish', () => req.destroy());
+      }
+      return rpcError(res, err.status, err.message);
+    }
+    throw err;
+  }
+}
+
+// One bad request must never end the process, so nothing escapes this handler.
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch((err) => {
     process.stderr.write(`shumi-mcp(http): ${err?.stack || err}\n`);
     if (!res.headersSent) rpcError(res, 500, 'Internal error');
-  }
+    else res.destroy();
+  });
 });
 
 server.listen(PORT, () => {
