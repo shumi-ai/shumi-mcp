@@ -19,13 +19,13 @@ const INTERVAL = z.enum(['1d', '1w']).describe('Trend interval: 1d (daily) or 1w
 
 // Default cap on list-returning tools so a naive call can't dump the whole
 // universe into the model's context (token cost). Callers raise/lower via `top`.
-const DEFAULT_LIST_CAP = 50;
+const DEFAULT_LIST_CAP = Number(process.env.SHUMI_MCP_MAX_ARRAY_ITEMS) || 50;
 
 export const FUNDING_MOMENTUM_DESCRIPTION =
-  'Perpetual funding-rate positioning context, market-wide or for one symbol. APR is already in percent units (1.7 = 1.7%). Positive funding means longs pay and shorts receive; negative funding means shorts pay and longs receive. Funding is context only, not a standalone directional, timing, or entry signal.';
+  'Perpetual funding-rate positioning context, market-wide or for one symbol. APR is already in percent units (1.7 = 1.7%). Positive funding means longs pay and shorts receive; negative funding means shorts pay and longs receive. Rates are one venue\'s own, named in `source` (Hyperliquid, or Variational where Hyperliquid lists no contract); get_coin_risk quotes the average across all venues, so the two can differ, even in sign. Name the source when you quote one. Funding is context only, not a standalone directional, timing, or entry signal.';
 
 export const COIN_RISK_DESCRIPTION =
-  'Bundled risk context for one or more coins: price, funding APR, deterministic funding_paying_side, funding_receiving_side, carry_if_long and carry_if_short fields, daily/weekly trend, sentiment stance, and BTC correlation. Funding applies to perpetual positions only; spot positions neither pay nor receive it. Relay the carry fields exactly rather than inferring direction from crowding. The best single tool for "should I be worried about X".';
+  'Bundled risk context for one or more coins: price, funding APR, deterministic funding_paying_side, funding_receiving_side, carry_if_long and carry_if_short fields, daily/weekly trend, sentiment stance, and BTC correlation. `funding_apr` is the average across all venues when `funding_source` is hourly_aggregate, otherwise the named venue\'s own rate. Funding applies to perpetual positions only; spot positions neither pay nor receive it. Relay the carry fields exactly rather than inferring direction from crowding. The best single tool for "should I be worried about X".';
 
 // Permissive shared output schema. The server's `{ data, meta }` envelope is
 // always a JSON object, so this validates while we leave the inner data shape
@@ -244,7 +244,8 @@ export const TYPED_TOOLS = [
     },
     listFilters: true,
     run: (args, get) => runTrends(args, get),
-    build: ({ state, interval, limit }) => ({ route: 'trends', query: { action: state, interval, limit } }),
+    // The backend sends 10 rows unless told otherwise, so `top` alone has to raise that too.
+    build: ({ state, interval, limit, top }) => ({ route: 'trends', query: { action: state, interval, limit: limit ?? atMost(top, 200) } }),
   },
   {
     name: 'scan_coins',
@@ -406,11 +407,16 @@ export const TYPED_TOOLS = [
       limit: z.number().int().positive().max(100).optional().describe('Max results; for history, max pairs per day (default 20).'),
     },
     listFilters: true,
-    build: ({ mode, symbol, exchange, dex_only, token_a, token_b, limit }) => {
+    build: ({ mode, symbol, exchange, dex_only, token_a, token_b, limit: asked, top }) => {
+      // As in scan_trends. In history `limit` counts pairs per day and `top` counts days.
+      const limit = asked ?? (mode === 'history' ? undefined : atMost(top, 100));
       // A filter the mode cannot apply used to be dropped, so the list looked filtered and was not.
       if (dex_only && mode !== 'delta-neutral') throw badRequest('dex_only works with mode="delta-neutral" only.');
       if (symbol && (mode === 'history' || mode === 'signal')) {
         throw badRequest(mode === 'signal' ? 'mode="signal" takes token_a and token_b, not symbol.' : 'mode="history" cannot filter by symbol. Leave symbol out, or use mode="suggestions".');
+      }
+      if (exchange && (mode === 'history' || mode === 'signal')) {
+        throw badRequest(`mode="${mode}" cannot filter by exchange. Leave exchange out, or use mode="suggestions" or "delta-neutral".`);
       }
       if (mode === 'signal') {
         if (!token_a || !token_b) {
@@ -951,6 +957,8 @@ export const DATA_SCHEMAS = {
 
 };
 
+const atMost = (n, max) => (n === undefined ? undefined : Math.min(n, max));
+
 function badRequest(message) {
   return new ApiError(400, { error: { code: 'BAD_REQUEST', message } });
 }
@@ -1117,7 +1125,9 @@ export function fitRiskRows(rows, maxBytes = MAX_RESPONSE_BYTES) {
   return {
     rows: shortened,
     dropped,
-    note: `Price-level detail${plans} left out so that every coin fits; ask for one coin at a time to get it.`,
+    note: size(shortened) <= maxBytes
+      ? `Price-level detail${plans} left out so that every coin fits; ask for one coin at a time to get it.`
+      : `Price-level detail${plans} left out, and still not every coin fits; ask for fewer coins.`,
   };
 }
 

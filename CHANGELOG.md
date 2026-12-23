@@ -14,6 +14,11 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 - `list_rwa_assets` returns up to 200 assets by default and more with `top`, not 50.
 - Descriptions: `get_coin_historical` without an offset is one day ago, not now; `get_rwa_asset` names `funding.hourlyRate`; `scan_trends` says what each state returns.
 
+- `top` works on its own in `scan_trends` and `get_pair_suggestions`. The backend kept sending 10 rows unless `limit` was set.
+- `get_pair_suggestions` refuses `exchange` in `mode=history` and `mode=signal`, which cannot apply it.
+- `get_coin_risk` and `get_funding_momentum` say which venue a funding rate comes from.
+- `get_coin_risk` no longer says every coin fits when the size limit still dropped one.
+
 ### Removed
 - `archetype` on `ask_shumi`. Every value except the default failed with a server error.
 
