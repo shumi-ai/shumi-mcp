@@ -27,7 +27,7 @@ export function createShumiServer() {
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
       instructions:
-        'Shumi exposes crypto trade-intelligence (prices, trends, funding rates, sentiment, narratives, regime, signals, pair/delta-neutral ideas) over the same data surface as the shumi CLI. Prefer the specific typed tools (get_coin_risk, get_market_health, scan_trends, …) for deterministic data; use ask_shumi for free-form or multi-part questions. All tools are read-only.',
+        'Shumi exposes crypto trade-intelligence (prices, trends, funding rates, sentiment, narratives, regime, signals, pair/delta-neutral ideas) over the same data surface as the shumi CLI. Prefer the specific typed tools (get_coin_risk, get_market_health, scan_trends, …) for deterministic data; use ask_shumi for free-form or multi-part questions. The alert tools (check_alert, create_alert, list_alerts, update_alert, list_alert_fires, link_telegram) change the user\'s account: alerts are checked every minute and delivered to the user\'s linked Telegram chat after the session ends. Set or cancel an alert only after the user agrees to it. Every other tool is read-only.',
     },
   );
 

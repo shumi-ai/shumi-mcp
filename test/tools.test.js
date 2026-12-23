@@ -17,6 +17,7 @@ import {
 } from '../src/tools/index.js';
 import { z } from 'zod';
 import { applyFilters, conformStructured, fieldsNote, unwrap } from '../src/tools/util.js';
+import { ALERT_TOOLS } from '../src/tools/alerts.js';
 
 function byName(name) {
   const def = TYPED_TOOLS.find((d) => d.name === name);
@@ -254,7 +255,7 @@ test('every registered tool declares an outputSchema', () => {
 
   const missing = registered.filter((t) => !t.hasOutputSchema).map((t) => t.name);
   assert.deepEqual(missing, [], `tools without outputSchema: ${missing.join(', ')}`);
-  assert.equal(registered.length, TYPED_TOOLS.length + 3); // + get_coin_risk, ask_shumi, search_web
+  assert.equal(registered.length, TYPED_TOOLS.length + 3 + ALERT_TOOLS.length); // + get_coin_risk, ask_shumi, search_web
 });
 
 test('answerResult puts prose in both content and structuredContent', () => {

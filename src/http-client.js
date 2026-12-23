@@ -98,6 +98,40 @@ export async function apiGet(path, query = {}) {
 }
 
 /**
+ * POST or DELETE a typed CLI endpoint that changes account state (alerts).
+ * Never retried: a create that timed out may still have landed, and a second
+ * attempt would arm a duplicate rule. The caller lists before retrying.
+ */
+export async function apiSend(method, path, body) {
+  const authorization = authHeaderOrThrow();
+  const url = new URL(`${API_URL}/${path.replace(/^\//, '')}`);
+  const headers = { Authorization: authorization };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(TYPED_TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw new ApiError(0, { error: { code: 'NETWORK', message: `Network error: ${err.message}` } });
+  }
+
+  const text = await response.text();
+  let json;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = { error: { code: 'INTERNAL', message: text || 'invalid response' } };
+  }
+  if (!response.ok) throw new ApiError(response.status, json);
+  return json;
+}
+
+/**
  * POST a free-form NLP query to the chat surface. Returns `{ text, steps }`
  * (full mode) or the raw step list when `raw` is true.
  */
