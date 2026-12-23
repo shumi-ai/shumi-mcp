@@ -378,7 +378,9 @@ export const TYPED_TOOLS = [
   {
     name: 'get_signal',
     title: 'Synthesized signal',
-    description: 'Synthesized verdict for a coin, combining trend, funding, sentiment and regime.',
+    description:
+      'Synthesized verdict for a coin, combining trend, funding, sentiment and regime. `confidence` (same as `coverage`) says how many inputs answered, ' +
+      'not how strong the call is: never present it as conviction. Strength is the size of `score`; 0.5 is a weak lean. Quote the evidence, conflicts included.',
     inputSchema: { symbol: z.string().min(1).describe('Coin symbol, e.g. SOL.') },
     build: ({ symbol }) => ({ route: `signal/${encodeURIComponent(symbol)}` }),
   },

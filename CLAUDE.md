@@ -8,7 +8,7 @@ The north star and the bets in flight live in one page: `pxeodev/docs/strategy/c
 
     gh api repos/pxeodev/docs/contents/strategy/current.mdx -H 'Accept: application/vnd.github.raw'
 
-Every PR and issue carries one label: `bet:<slug>` for a bet on that page, or `ktlo` for keep-the-lights-on (the page holds the closed list). Work that fits neither is not started — it needs a PR against that page first. Strategy changes are PRs to that page, merged only when both founders agree in the thread; never merge there yourself.
+Every PR and issue carries one label: `bet:<slug>` for a bet on that page (on a PR, only when it moves a **Now** bet's done-when), `ktlo` for keep-the-lights-on (the page holds the closed list), or `experiment` for anything else, including PRs for Next and Later bets. Anything can be built on a branch without asking, but an `experiment` lands only under that page's no-objection rule; read its conditions there before landing one. Strategy changes are PRs to that page, merged only when both founders agree in the thread; never merge there yourself.
 
 ## Surface parity
 
