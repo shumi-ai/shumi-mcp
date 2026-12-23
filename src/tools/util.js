@@ -147,7 +147,11 @@ export function conformStructured(schema, structuredContent) {
  * A trader asking "how does the market feel?" wants the one-paragraph summary and
  * the stance; nobody wants 4,569 URLs, and no agent survives being handed them.
  *
- * So arrays are capped at every depth, not just the top level. What was dropped
+ * So arrays are capped at every depth, not just the top level. The ROW list (the payload itself,
+ * or its first array) is what the caller asked for: it follows `maxRows`, and lists nested inside
+ * the rows are shortened before any row is dropped. It used to be the other way round for large
+ * answers: one cap applied to every list, so four coins of `get_coin_risk` became one, and
+ * `top: 200` still returned 50. What was dropped
  * is reported in `meta._truncated` rather than being silently swallowed — the
  * model is told the data was abridged and by how much, so it can narrow with
  * `fields` or a symbol instead of assuming it saw everything.
@@ -160,17 +164,25 @@ export function conformStructured(schema, structuredContent) {
  * Both limits are env-tunable for self-hosters who really do want the firehose.
  */
 const MAX_ARRAY_ITEMS = Number(process.env.SHUMI_MCP_MAX_ARRAY_ITEMS) || 50;
-const MAX_RESPONSE_BYTES = Number(process.env.SHUMI_MCP_MAX_RESPONSE_BYTES) || 40_000;
+export const MAX_RESPONSE_BYTES = Number(process.env.SHUMI_MCP_MAX_RESPONSE_BYTES) || 40_000;
 const MAX_STRING_CHARS = 4000;
 
-function capArrays(value, maxItems, dropped, path = '') {
+// The list `top` applies to: the payload itself, or the first array-valued key of an object.
+function rowListPath(data) {
+  if (Array.isArray(data)) return '';
+  if (!data || typeof data !== 'object') return null;
+  return Object.keys(data).find((k) => Array.isArray(data[k])) ?? null;
+}
+
+function capArrays(value, caps, dropped, path = '') {
   if (Array.isArray(value)) {
+    const maxItems = path === caps.rowPath ? caps.rows : caps.nested;
     if (value.length > maxItems) dropped.push({ path: path || 'data', kept: maxItems, of: value.length });
-    return value.slice(0, maxItems).map((v, i) => capArrays(v, maxItems, dropped, `${path}[${i}]`));
+    return value.slice(0, maxItems).map((v, i) => capArrays(v, caps, dropped, `${path}[${i}]`));
   }
   if (value && typeof value === 'object') {
     const out = {};
-    for (const [k, v] of Object.entries(value)) out[k] = capArrays(v, maxItems, dropped, path ? `${path}.${k}` : k);
+    for (const [k, v] of Object.entries(value)) out[k] = capArrays(v, caps, dropped, path ? `${path}.${k}` : k);
     return out;
   }
   return value;
@@ -187,24 +199,62 @@ function capStrings(value) {
   return value;
 }
 
+const sizeOf = (value) => Buffer.byteLength(JSON.stringify(value) ?? '');
+
 /**
- * Returns `{ data, truncated }`. `truncated` is undefined when nothing was
- * dropped, so an untouched response carries no extra noise.
+ * Returns `{ data, truncated, oversized }`. `truncated` is undefined when nothing was
+ * dropped, so an untouched response carries no extra noise. `oversized` is true when the byte
+ * ceiling, and not `maxRows`, decided what was dropped.
  */
-export function boundPayload(data) {
-  for (const cap of [MAX_ARRAY_ITEMS, 20, 10, 5, 1]) {
+export function boundPayload(data, { maxRows = MAX_ARRAY_ITEMS } = {}) {
+  const rowPath = rowListPath(data);
+  const cut = (rows, nested) => {
     const dropped = [];
-    const out = capArrays(data, cap, dropped);
-    if (JSON.stringify(out).length <= MAX_RESPONSE_BYTES) {
-      return dropped.length ? { data: out, truncated: dropped } : { data: out };
+    const out = capArrays(data, { rowPath, rows, nested }, dropped);
+    return { data: out, dropped, fits: sizeOf(out) <= MAX_RESPONSE_BYTES };
+  };
+  const done = ({ data: out, dropped }, oversized) =>
+    (dropped.length ? { data: out, truncated: dropped, oversized } : { data: out });
+
+  const nestedCaps = [MAX_ARRAY_ITEMS, 20, 10, 5].filter((n) => n <= MAX_ARRAY_ITEMS);
+  for (const nested of nestedCaps) {
+    const attempt = cut(maxRows, nested);
+    if (attempt.fits) return done(attempt, nested !== nestedCaps[0]);
+  }
+  // Every row is as short as its lists allow. Keep as many rows as fit.
+  const total = rowPath === null ? 0 : (rowPath === '' ? data : data[rowPath]).length;
+  for (const nested of [Math.min(5, MAX_ARRAY_ITEMS), 1]) {
+    let lo = 0;
+    let hi = Math.min(maxRows, total);
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (cut(mid, nested).fits) lo = mid;
+      else hi = mid - 1;
     }
+    if (lo > 0) return done(cut(lo, nested), true);
   }
   // Pathological: still oversized with one item per array, so the bulk is in
   // strings rather than lists. Clip those too rather than ship a payload that
   // cannot be read.
-  const dropped = [];
-  const out = capStrings(capArrays(data, 1, dropped));
-  return { data: out, truncated: dropped.length ? dropped : [{ path: 'data', kept: 0, of: 0, reason: 'oversized strings clipped' }] };
+  const last = cut(1, 1);
+  return {
+    data: capStrings(last.data),
+    truncated: last.dropped.length ? last.dropped : [{ path: 'data', kept: 0, of: 0, reason: 'oversized strings clipped' }],
+    oversized: true,
+  };
+}
+
+/**
+ * How to get the rest, naming only parameters that help here. `narrow` is the tool's own way to
+ * ask for less (e.g. "filter by type or dex").
+ */
+function restHint(data, { oversized, isRows }, { top, fields, narrow } = {}) {
+  // `top` counts rows; nothing lengthens a list inside one.
+  if (!isRows) return 'Those lists are shortened to keep the answer readable.';
+  if (!oversized) return top ? 'Set top for more.' : 'This tool cannot return the rest.';
+  // On an object `fields` picks top-level keys, which does not make its rows smaller.
+  const ways = [fields && Array.isArray(data) && 'use fields to keep fewer columns', narrow].filter(Boolean);
+  return `Size limit reached${ways.length ? `; ${ways.join(', or ')}` : ''}.`;
 }
 
 /**
@@ -215,16 +265,19 @@ export function boundPayload(data) {
  * tokens on every call. `structuredContent` is always an object so it validates
  * against the permissive shared output schema.
  */
-export function result(data, { summary, meta } = {}) {
-  const { data: bounded, truncated } = boundPayload(data);
+export function result(data, { summary, meta, maxRows, hint } = {}) {
+  const { data: bounded, truncated, oversized } = boundPayload(data, { maxRows });
   const json = JSON.stringify(bounded);
   const lines = [];
   if (summary) lines.push(summary);
   if (truncated) {
     // Say it in the text block too: a model reading only `content` would
-    // otherwise treat an abridged list as the complete one.
-    const worst = truncated.reduce((a, b) => (b.of > a.of ? b : a));
-    lines.push(`[abridged: ${worst.path} kept ${worst.kept} of ${worst.of}${truncated.length > 1 ? `, +${truncated.length - 1} more list(s)` : ''}. Narrow with fields/top for the rest.]`);
+    // otherwise treat an abridged list as the complete one. The row list comes
+    // first, since a missing row matters more than a shortened list inside one.
+    const rowPath = rowListPath(data) || 'data';
+    const rowCut = truncated.find((t) => t.path === rowPath);
+    const lead = rowCut || truncated.reduce((a, b) => (b.of > a.of ? b : a));
+    lines.push(`[abridged: ${lead.path} kept ${lead.kept} of ${lead.of}${truncated.length > 1 ? `, +${truncated.length - 1} more list(s)` : ''}. ${restHint(data, { oversized, isRows: Boolean(rowCut) }, hint)}]`);
   }
   const text = lines.length ? `${lines.join('\n')}\n${json}` : json;
   const fullMeta = truncated ? { ...(meta || {}), _truncated: truncated } : meta;

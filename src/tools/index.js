@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { apiGet, askQuery, ApiError } from '../http-client.js';
 import { errorMessage, toMcpError } from '../errorMap.js';
 import { capture } from '../telemetry.js';
-import { unwrap, applyFilters, fieldsNote, conformStructured, result } from './util.js';
+import { unwrap, applyFilters, fieldsNote, conformStructured, result, MAX_RESPONSE_BYTES } from './util.js';
 import { canonicalCategory, rowsOf } from './scanResolve.js';
 
 /**
@@ -170,7 +170,7 @@ export const TYPED_TOOLS = [
     name: 'get_coin_historical',
     title: 'Coin metrics at a past point in time',
     description:
-      'Market cap, volume, open interest, funding rate and price for a coin AS OF a chosen point in the past. Returns a single snapshot, not a series: call it once per point you want to compare (e.g. amount=7 interval=d for a week ago, then again with no offset for now). Use this to answer "how has funding/open interest changed since…".',
+      'Market cap, volume, open interest, funding rate and price for a coin AS OF a chosen point in the past. Returns a single snapshot, not a series: call it once per point you want to compare (e.g. amount=7 interval=d for a week ago, then amount=1 interval=h for the latest full hour). Use this to answer "how has funding/open interest changed since…".',
     inputSchema: {
       symbol: z.string().min(1).describe('Coin symbol, e.g. ETH.'),
       amount: z
@@ -178,7 +178,7 @@ export const TYPED_TOOLS = [
         .int()
         .min(1)
         .optional()
-        .describe('How far back to look, in units of `interval`. Omit for the most recent snapshot.'),
+        .describe('How far back to look, in units of `interval`. Omit for one day ago.'),
       interval: z.enum(['h', 'd']).optional().describe('Unit for `amount`: h (hours) or d (days). Defaults to hours.'),
     },
     // The route has always taken these; the tool simply never passed them, so
@@ -236,13 +236,14 @@ export const TYPED_TOOLS = [
     name: 'scan_trends',
     title: 'Scan trends',
     description:
-      'Trend scanner. state=fresh (newly started), stale (longest running), aligned (multi-timeframe agreement), extreme (biggest moves), historical.',
+      'Trend scanner. state=fresh (coins whose trend just changed), stale (coins whose UP or DOWN trend has run longest), aligned (daily and weekly trend agree), historical (how many coins were UP, HODL and DOWN on each past date, newest first). extreme returns the same list as fresh.',
     inputSchema: {
       state: z.enum(['fresh', 'stale', 'aligned', 'extreme', 'historical']).default('fresh').describe('Which trend slice to return.'),
       interval: INTERVAL.optional(),
-      limit: z.number().int().positive().max(200).optional().describe('Max results.'),
+      limit: z.number().int().positive().max(200).optional().describe('Max results; for historical, how many of the latest dates (default 16).'),
     },
     listFilters: true,
+    run: (args, get) => runTrends(args, get),
     build: ({ state, interval, limit }) => ({ route: 'trends', query: { action: state, interval, limit } }),
   },
   {
@@ -331,7 +332,8 @@ export const TYPED_TOOLS = [
     description: 'List tracked crypto categories by their exact names (e.g. "Meme", "Layer-2"), the names scan_coins expects.',
     inputSchema: {},
     listFilters: true,
-    build: () => ({ route: 'category/list' }),
+    // The route answers with 50 names unless told otherwise. Ask for all, so a cut list says so.
+    build: () => ({ route: 'category/list', query: { limit: 1000 } }),
   },
   {
     name: 'get_category',
@@ -349,6 +351,7 @@ export const TYPED_TOOLS = [
     title: 'Funding momentum',
     description: FUNDING_MOMENTUM_DESCRIPTION,
     inputSchema: { symbol: z.string().optional().describe('Restrict to one symbol, e.g. BTC. Omit for the market-wide view.') },
+    maxRows: 200, // no `top` here, and a row is ~150 bytes
     build: ({ symbol }) => ({ route: 'funding/momentum', query: { symbol } }),
   },
   {
@@ -395,22 +398,27 @@ export const TYPED_TOOLS = [
       'Pair-trading and delta-neutral funding-arbitrage intelligence. mode=suggestions (pair ideas), delta-neutral (funding arb), history (backtest), signal (state for a specific pair — needs token_a & token_b).',
     inputSchema: {
       mode: z.enum(['suggestions', 'delta-neutral', 'history', 'signal']).default('suggestions').describe('Which pair view to return.'),
-      symbol: z.string().optional().describe('Filter by symbol (suggestions / delta-neutral).'),
-      exchange: z.string().optional().describe('Filter by exchange (delta-neutral).'),
-      dex_only: z.boolean().optional().describe('DEX exchanges only (delta-neutral).'),
+      symbol: z.string().optional().describe('Only pairs with this coin (suggestions, delta-neutral).'),
+      exchange: z.string().optional().describe('Filter by exchange (suggestions, delta-neutral).'),
+      dex_only: z.boolean().optional().describe('DEX exchanges only (delta-neutral; refused in other modes).'),
       token_a: z.string().optional().describe('First token (required for mode="signal"), e.g. ETH.'),
       token_b: z.string().optional().describe('Second token (required for mode="signal"), e.g. SOL.'),
-      limit: z.number().int().positive().max(100).optional().describe('Max results.'),
+      limit: z.number().int().positive().max(100).optional().describe('Max results; for history, max pairs per day (default 20).'),
     },
     listFilters: true,
     build: ({ mode, symbol, exchange, dex_only, token_a, token_b, limit }) => {
+      // A filter the mode cannot apply used to be dropped, so the list looked filtered and was not.
+      if (dex_only && mode !== 'delta-neutral') throw badRequest('dex_only works with mode="delta-neutral" only.');
+      if (symbol && (mode === 'history' || mode === 'signal')) {
+        throw badRequest(mode === 'signal' ? 'mode="signal" takes token_a and token_b, not symbol.' : 'mode="history" cannot filter by symbol. Leave symbol out, or use mode="suggestions".');
+      }
       if (mode === 'signal') {
         if (!token_a || !token_b) {
           throw new ApiError(400, { error: { code: 'BAD_REQUEST', message: 'token_a and token_b are required when mode="signal".' } });
         }
         return { route: 'pairs', query: { action: 'signal', tokenA: token_a, tokenB: token_b } };
       }
-      if (mode === 'history') return { route: 'pairs', query: { action: 'history' } };
+      if (mode === 'history') return { route: 'pairs', query: { action: 'history', limit } };
       return {
         route: 'pairs',
         query: { action: mode, symbol, exchange, ...(dex_only ? { 'dex-only': '1' } : {}), limit },
@@ -425,17 +433,20 @@ export const TYPED_TOOLS = [
     inputSchema: {
       type: z.enum(['equity', 'etf', 'commodity', 'index', 'fx']).optional().describe('Filter by asset class.'),
       dex: z.string().optional().describe('Filter by builder-DEX slug, e.g. "xyz".'),
-      top: z.number().int().positive().max(1000).optional().describe('Max assets to return (server default 200; the full universe is ~94).'),
+      top: z.number().int().positive().max(1000).optional().describe('Max assets to return (default 200). Filter with type or dex to see every asset of one kind.'),
     },
-    // Deliberately no listFilters: the RWA universe is ~94 metadata-only rows, and the
-    // shared 50-item default cap would silently hide a third of it from "what's available".
-    build: ({ type, dex, top }) => ({ route: 'rwa/assets', query: { type, dex, top } }),
+    // Metadata-only rows (~120 bytes), so the shared 50-row default does not apply: it hid most
+    // of the 366 assets from "what's available" (2026-12-22).
+    maxRows: 200,
+    narrow: 'filter by type or dex',
+    // The route stops at 200 unless told otherwise. Ask for all, so a cut list says so.
+    build: ({ type, dex, top }) => ({ route: 'rwa/assets', query: { type, dex, top: top ?? 1000 } }),
   },
   {
     name: 'get_rwa_asset',
     title: 'Real-world asset detail',
     description:
-      'Price, daily/weekly trend and perp funding for one real-world asset (stock, ETF, commodity, index, FX). Look up by ticker (AAPL, GOLD) or by namespaced id (xyz:AAPL). Funding belongs to the PERPETUAL CONTRACT, not the underlying — `funding.apr` is the annualized rate in percent, `funding.rate` is the raw per-hour fraction. Do not use the crypto coin tools for these.',
+      'Price, daily/weekly trend and perp funding for one real-world asset (stock, ETF, commodity, index, FX). Look up by ticker (AAPL, GOLD) or by namespaced id (xyz:AAPL). Funding belongs to the PERPETUAL CONTRACT, not the underlying — `funding.apr` is the annualized rate in percent, `funding.hourlyRate` is the raw per-hour fraction. Do not use the crypto coin tools for these.',
     inputSchema: {
       by: z.enum(['symbol', 'id']).default('symbol').describe('How `identifier` is interpreted.'),
       identifier: z.string().min(1).describe('Ticker (AAPL, GOLD, SP500) or namespaced id (xyz:AAPL).'),
@@ -669,6 +680,7 @@ export const TYPED_TOOLS = [
       order: z.enum(['asc', 'desc']).optional().describe('desc = highest first (default), asc = lowest first, e.g. the biggest fallers with sort=change24h.'),
     },
     listFilters: true,
+    narrow: 'filter by venue or type',
     // The server cuts too (100 rows by default), so it must know how many the caller wants.
     build: ({ venue, type, level, sort, order, top }) => ({
       route: 'rwa/screener',
@@ -968,11 +980,34 @@ export async function runScan(args, get = apiGet) {
   return { env, summary: notes.length ? `[${notes.join(' ')}]` : undefined };
 }
 
+const DEFAULT_TREND_DATES = 16;
+
+/**
+ * scan_trends: the backend answers `historical` with every date it has, oldest first and three
+ * rows per date (UP, HODL, DOWN). Cut from the front, that hid the latest weeks. Newest first
+ * here, and `limit` counts dates so no date loses a row.
+ */
+export async function runTrends(args, get = apiGet) {
+  const { route, query } = TYPED_TOOLS.find((t) => t.name === 'scan_trends').build(args);
+  const env = await get(route, query);
+  const rows = unwrap(env);
+  if (args.state !== 'historical' || !Array.isArray(rows)) return { env };
+  const dates = [...new Set(rows.map((r) => r.date))].sort((a, b) => new Date(b) - new Date(a));
+  const wanted = args.limit ?? (args.top ? dates.length : DEFAULT_TREND_DATES);
+  const kept = dates.slice(0, wanted);
+  const data = kept.flatMap((date) => rows.filter((r) => r.date === date));
+  return {
+    env: { ...env, data },
+    maxRows: data.length,
+    summary: kept.length < dates.length ? `[Latest ${kept.length} of ${dates.length} dates, newest first. Set limit for more.]` : undefined,
+  };
+}
+
 /** Register one typed tool. */
 function registerTyped(server, def) {
   const inputSchema = { ...def.inputSchema };
   if (def.listFilters) {
-    inputSchema.top = z.number().int().positive().optional().describe('Keep only the first N items (default 50). Raise for more, lower to save tokens.');
+    inputSchema.top = z.number().int().positive().optional().describe('Keep only the first N items (default 50, or `limit` when set). Raise for more, lower to save tokens; one answer holds about 40 KB.');
     inputSchema.fields = z.string().optional().describe('Token-saving: comma-separated top-level fields to keep.');
   }
   server.registerTool(
@@ -988,23 +1023,27 @@ function registerTyped(server, def) {
       try {
         let env;
         let summary;
+        let ranRows;
         if (def.run) {
-          ({ env, summary } = await def.run(args, apiGet));
+          ({ env, summary, maxRows: ranRows } = await def.run(args, apiGet));
         } else {
           const { route, query } = def.build(args);
           env = await apiGet(route, query || {});
         }
         let data = unwrap(env);
         if (def.listFilters) {
-          // Apply the caller's filters, but default-cap when they didn't set `top`.
-          const top = args.top ?? DEFAULT_LIST_CAP;
-          const note = fieldsNote(applyFilters(data, { top }), args.fields);
+          // Only the caller's own `top` slices here. The default cap is applied by result(),
+          // which reports what it dropped. Slicing first cut lists without a word.
+          const note = fieldsNote(applyFilters(data, { top: args.top }), args.fields);
           if (note) summary = summary ? `${summary} ${note}` : note;
-          data = applyFilters(data, { ...args, top });
+          data = applyFilters(data, args);
         }
         return conformResult(def.name, result(data, {
           summary,
           meta: env?.meta,
+          // The server already applied `limit`; here it only lifts the default cap.
+          maxRows: args.top ?? ranRows ?? Math.max(args.limit ?? 0, def.maxRows ?? DEFAULT_LIST_CAP),
+          hint: { top: 'top' in inputSchema, fields: 'fields' in inputSchema, narrow: def.narrow },
         }));
       } catch (err) {
         return toMcpError(err);
@@ -1041,6 +1080,45 @@ export function riskSummary(rows) {
     ? `Risk context for ${resolved} of ${rows.length} requested coin(s). No answer for: ${missing.join(', ')} (see each row's error). Do not describe those as covered.`
     : `Risk context for ${rows.length} coin(s).`;
   return { summary, missing };
+}
+
+// What a multi-coin answer keeps of `levels` when the full blocks do not fit, richest first. One
+// coin's levels run to ~10 KB, so three coins filled an answer and a fourth cut it down to one.
+const RISK_LEVEL_KEEP = [
+  ['status', 'reason', 'as_of', 'spot', 'context', 'next_support', 'next_resistance', 'thin_market', 'plan_long', 'plan_short'],
+  ['status', 'reason', 'as_of', 'spot', 'context', 'next_support', 'next_resistance', 'thin_market'],
+  ['status', 'reason', 'spot'],
+];
+
+/**
+ * Every requested coin stays in the answer; the price-level detail gives way. Returns the rows
+ * unchanged when they fit, otherwise with `levels` reduced and a note naming what was left out.
+ */
+export function fitRiskRows(rows, maxBytes = MAX_RESPONSE_BYTES) {
+  const size = (r) => Buffer.byteLength(JSON.stringify(r));
+  if (size(rows) <= maxBytes) return { rows };
+  let shortened = rows;
+  let dropped = [];
+  for (const keep of RISK_LEVEL_KEEP) {
+    const gone = new Set();
+    shortened = rows.map((row) => {
+      if (!row.levels || typeof row.levels !== 'object') return row;
+      const levels = {};
+      for (const [k, v] of Object.entries(row.levels)) {
+        if (keep.includes(k)) levels[k] = v;
+        else gone.add(k);
+      }
+      return { ...row, levels };
+    });
+    dropped = [...gone];
+    if (size(shortened) <= maxBytes) break;
+  }
+  const plans = dropped.includes('plan_long') ? ' and trade plans' : '';
+  return {
+    rows: shortened,
+    dropped,
+    note: `Price-level detail${plans} left out so that every coin fits; ask for one coin at a time to get it.`,
+  };
 }
 
 const TICKER_SHAPED = /^[A-Z0-9.$-]{1,20}$/;
@@ -1087,7 +1165,13 @@ function registerCoinRisk(server) {
           // mcp.tool_called records this call as ok; this is the only trace that it was partial.
           capture('mcp.coin_risk_partial', partialRiskProps(rows, missing));
         }
-        return result(rows.length === 1 ? rows[0] : rows, { summary });
+        if (rows.length === 1) return result(rows[0], { summary });
+        const fitted = fitRiskRows(rows);
+        return result(fitted.rows, {
+          summary: fitted.note ? `${summary} ${fitted.note}` : summary,
+          meta: fitted.dropped ? { _levels_shortened: fitted.dropped } : undefined,
+          maxRows: rows.length,
+        });
       } catch (err) {
         return toMcpError(err);
       }
@@ -1105,14 +1189,13 @@ function registerNlp(server) {
         'Ask Shumi any crypto-market question in natural language. Shumi classifies the query, fetches the relevant data, and returns a synthesized answer. Use this when no specific typed tool fits, or for multi-part / comparative questions.',
       inputSchema: {
         query: z.string().min(1).describe('The natural-language question, e.g. "is funding extreme on SOL right now?".'),
-        archetype: z.string().optional().describe('Specialization path (default "base"; e.g. "perp-dex").'),
       },
       outputSchema: ANSWER_OUTPUT_SCHEMA,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ query, archetype = 'base' }) => {
+    async ({ query }) => {
       try {
-        return answerResult(await askQuery({ messages: [{ role: 'user', content: query }], archetype }));
+        return answerResult(await askQuery({ messages: [{ role: 'user', content: query }] }));
       } catch (err) {
         return toMcpError(err);
       }
