@@ -6,6 +6,8 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-23
+
 ### Fixed
 - `get_coin_risk` returns every coin asked for. From four coins on, the size limit cut the answer to the first one while the summary said all were covered. Now the price-level detail is shortened instead, and the answer says so.
 - `top` and `limit` above 50 work, up to the ~40 KB answer size. A list cut to the default 50 now says how many rows there are; it used to drop the rest without a word. `list_categories` beyond 50 names needs coinrotator-ai with the `limit` parameter on `category/list`.
@@ -13,11 +15,12 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 - `get_pair_suggestions` sends `limit` in `mode=history`, and refuses `dex_only` or `symbol` in a mode that cannot apply them.
 - `list_rwa_assets` returns up to 200 assets by default and more with `top`, not 50.
 - Descriptions: `get_coin_historical` without an offset is one day ago, not now; `get_rwa_asset` names `funding.hourlyRate`; `scan_trends` says what each state returns.
-
 - `top` works on its own in `scan_trends` and `get_pair_suggestions`. The backend kept sending 10 rows unless `limit` was set.
 - `get_pair_suggestions` refuses `exchange` in `mode=history` and `mode=signal`, which cannot apply it.
 - `get_coin_risk` and `get_funding_momentum` say which venue a funding rate comes from.
-- `get_coin_risk` no longer says every coin fits when the size limit still dropped one.
+
+### Changed
+- `get_coin_onchain` says when and how much the creator wallet sold (Solana), and mentions tokens it moved out.
 
 ### Removed
 - `archetype` on `ask_shumi`. Every value except the default failed with a server error.
