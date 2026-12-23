@@ -11,7 +11,7 @@ services:
     healthCheckPath: /health
     autoDeploy: true
     envVars:
-      # The public URL of this service, e.g. https://shumi-mcp.onrender.com
+      # https://mcp.shumi.ai in production. With sign-in on, tokens must be issued for this URL + /mcp.
       - key: SHUMI_MCP_PUBLIC_URL
         sync: false
       # Comma-separated browser origins allowed to call /mcp (lock down in prod).
@@ -20,7 +20,7 @@ services:
       # Override the data API base only for preview/self-host (defaults to prod).
       - key: SHUMI_API_URL
         sync: false
-      # Set ONLY when the Phase 2 OAuth authorization server exists.
+      # Turns sign-in on. Must equal MCP_OAUTH_ISSUER on coinrotator-ai. Unset = API keys only.
       - key: SHUMI_MCP_AUTH_SERVER
         sync: false
       # PostHog product analytics. Both have sane defaults baked in (managed
