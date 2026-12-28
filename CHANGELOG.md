@@ -10,6 +10,7 @@ All notable changes to `@shumi-ai/mcp` are documented here. Format follows
 - The hosted server answers 400 to a malformed request URL and 413 to a body over 4 MB.
 
 ### Changed
+- `get_regime` returns the current market regime from Shumi Pulse by default. It used to return the open positions of a retired engine, which is an empty list. That engine's log stays under `view=active`, `signals` and `confidence`. Needs coinrotator-ai with `action=market` on `/api/cli/regime`.
 - `get_signal` says that `confidence` counts how many inputs answered, not how strong the verdict is, and that strength is the size of `score`.
 
 ## [1.7.1] - 2026-12-23

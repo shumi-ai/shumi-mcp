@@ -367,10 +367,11 @@ export const TYPED_TOOLS = [
     name: 'get_regime',
     title: 'Market regime',
     description:
-      'Market regime signals. view=active (current positions), signals (all), confidence (scores). Provide symbol to get that symbol\'s regime history instead.',
+      'The current market regime from Shumi Pulse: the share of the top 1,000 coins in a daily uptrend, its state (REKT, Bleeding, Chop, Pumping, Altseason), whether that share is above or below half, and for how many days. It describes the market and is not a forecast. ' +
+      'The other views, and symbol, read the closed trade log of a retired regime engine (newest signal 2026-08-22): never present them as current.',
     inputSchema: {
-      view: z.enum(['active', 'signals', 'confidence']).default('active').describe('Which regime view to return (ignored when symbol is set).'),
-      symbol: z.string().optional().describe('If set, returns regime history for this symbol.'),
+      view: z.enum(['market', 'active', 'signals', 'confidence']).default('market').describe('market = the current regime. active, signals and confidence = the retired engine\'s log. Ignored when symbol is set.'),
+      symbol: z.string().optional().describe('If set, returns the retired engine\'s past trades for this symbol, not the current regime.'),
     },
     build: ({ view, symbol }) =>
       symbol ? { route: 'regime', query: { action: 'history', symbol } } : { route: 'regime', query: { action: view } },
@@ -843,8 +844,16 @@ export const DATA_SCHEMAS = {
     "events": z.array(z.unknown()).nullable().optional(),
     "meta": z.record(z.string(), z.unknown()).nullable().optional(),
   }).loose(),
-  // verified against `shumi regime active`
+  // market view: coinrotator-ai lib/marketRegime.js; log views verified against `shumi regime active`
   get_regime: z.object({
+    "summary": z.string().nullable().optional(),
+    "state": z.string().nullable().optional(),
+    "upPct": z.number().nullable().optional(),
+    "dominant": z.string().nullable().optional(),
+    "days": z.number().nullable().optional(),
+    "since": z.string().nullable().optional(),
+    "asOf": z.string().nullable().optional(),
+    "stale": z.boolean().nullable().optional(),
     "positions": z.array(z.unknown()).nullable().optional(),
     "meta": z.record(z.string(), z.unknown()).nullable().optional(),
   }).loose(),
