@@ -367,7 +367,7 @@ export const TYPED_TOOLS = [
     name: 'get_regime',
     title: 'Market regime',
     description:
-      'The current market regime from Shumi Pulse: the share of the top 1,000 coins in a daily uptrend, its state (REKT, Bleeding, Chop, Pumping, Altseason), whether that share is above or below half, and for how many days. It describes the market and is not a forecast. ' +
+      'The current market regime, as two dated readings: bitcoin (which side of its 50-day trend line Bitcoin last closed on, how far, and since when) and breadth (the share of the top 1,000 coins in a daily uptrend, averaged over five days, with the latest day beside it). agree says whether they point the same way. When they disagree, report both and say so; never reduce them to one word. It describes the market and is not a forecast. For the last 24 hours use get_fast_moves. ' +
       'The other views, and symbol, read the closed trade log of a retired regime engine (newest signal 2026-08-22): never present them as current.',
     inputSchema: {
       view: z.enum(['market', 'active', 'signals', 'confidence']).default('market').describe('market = the current regime. active, signals and confidence = the retired engine\'s log. Ignored when symbol is set.'),
@@ -847,11 +847,9 @@ export const DATA_SCHEMAS = {
   // market view: coinrotator-ai lib/marketRegime.js; log views verified against `shumi regime active`
   get_regime: z.object({
     "summary": z.string().nullable().optional(),
-    "state": z.string().nullable().optional(),
-    "upPct": z.number().nullable().optional(),
-    "dominant": z.string().nullable().optional(),
-    "days": z.number().nullable().optional(),
-    "since": z.string().nullable().optional(),
+    "agree": z.boolean().nullable().optional(),
+    "bitcoin": z.record(z.string(), z.unknown()).nullable().optional(),
+    "breadth": z.record(z.string(), z.unknown()).nullable().optional(),
     "asOf": z.string().nullable().optional(),
     "stale": z.boolean().nullable().optional(),
     "positions": z.array(z.unknown()).nullable().optional(),
