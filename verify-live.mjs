@@ -45,7 +45,7 @@ const CORE = [
   ['list_categories', { top: 3 }],
   ['get_funding_momentum', {}],
   ['get_funding_alerts', {}],
-  ['get_regime', { view: 'active' }],
+  ['get_regime', {}],
   ['get_signal', { symbol: 'BTC' }],
   ['get_signal_quality', { asset: 'BTC' }],
   ['get_pair_suggestions', { mode: 'suggestions', limit: 3 }],

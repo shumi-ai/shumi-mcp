@@ -137,6 +137,8 @@ test('coin risk contract tells host models to relay deterministic carry', () => 
 
 test('get_regime switches to history when symbol provided', () => {
   const t = byName('get_regime');
+  assert.equal(t.inputSchema.view.parse(undefined), 'market');
+  assert.deepEqual(t.build({ view: 'market' }), { route: 'regime', query: { action: 'market' } });
   assert.deepEqual(t.build({ view: 'active' }), { route: 'regime', query: { action: 'active' } });
   assert.deepEqual(t.build({ view: 'active', symbol: 'ETH' }), { route: 'regime', query: { action: 'history', symbol: 'ETH' } });
 });
