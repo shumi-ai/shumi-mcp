@@ -7,6 +7,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { TYPED_TOOLS } from '../src/tools/index.js';
 import { createHandler } from '../src/mcp-handler.js';
+import { ALERT_TOOLS } from '../src/tools/alerts.js';
 
 /**
  * Guards the dual-era behaviour of the stateless handler.
@@ -62,7 +63,7 @@ test('modern era answers tools/list with no initialize and no session', async ()
   const res = await handler.fetch(modernRequest(1, 'tools/list'));
   assert.equal(res.status, 200);
   const { result } = await body(res);
-  assert.equal(result.tools.length, TYPED_TOOLS.length + 3); // + get_coin_risk, ask_shumi, search_web
+  assert.equal(result.tools.length, TYPED_TOOLS.length + 3 + ALERT_TOOLS.length); // + get_coin_risk, ask_shumi, search_web
   assert.ok(result.tools.every((t) => t.inputSchema?.type === 'object'));
 });
 

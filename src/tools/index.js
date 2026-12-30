@@ -4,6 +4,7 @@ import { errorMessage, toMcpError } from '../errorMap.js';
 import { capture } from '../telemetry.js';
 import { unwrap, applyFilters, fieldsNote, conformStructured, result, MAX_RESPONSE_BYTES } from './util.js';
 import { canonicalCategory, rowsOf } from './scanResolve.js';
+import { ALERT_TOOLS, registerAlertTools } from './alerts.js';
 
 /**
  * Tool registry for the Shumi MCP server. Each typed tool maps 1:1 to a
@@ -1250,6 +1251,7 @@ export function registerTools(server) {
   registerCoinRisk(server);
   for (const def of TYPED_TOOLS) registerTyped(server, def);
   registerNlp(server);
+  registerAlertTools(server, SHARED_OUTPUT_SCHEMA);
 }
 
 /** Lightweight descriptor of the data surface, for the capabilities resource. */
@@ -1263,5 +1265,6 @@ export function toolCatalog() {
       { name: 'ask_shumi', title: 'Ask Shumi (free-form)' },
       { name: 'search_web', title: 'Search the web' },
     ],
+    alerts: ALERT_TOOLS.map((d) => ({ name: d.name, title: d.title })),
   };
 }
